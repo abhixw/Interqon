@@ -14,11 +14,11 @@ It is deliberately **not** a coding judge, a LeetCode clone, a course platform o
 | Backend | Python, FastAPI, Pydantic v2, SQLAlchemy 2, Alembic |
 | Database | PostgreSQL |
 | AI | Any OpenAI-compatible Chat Completions API (Groq by default), JSON-mode output |
-| Deploy | Voroa (API + PostgreSQL) and Vercel (SPA), see [DEPLOY.md](DEPLOY.md); or Docker Compose (Postgres + API + Nginx serving the SPA) |
+| Deploy | Render (API), Neon (PostgreSQL) and Vercel (SPA), see [DEPLOY.md](DEPLOY.md); or Docker Compose (Postgres + API + Nginx serving the SPA) |
 
 The architecture, database schema, API list, resume pipeline, security notes and phased plan are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-To deploy the backend on Voroa and the frontend on Vercel, follow [DEPLOY.md](DEPLOY.md).
+To deploy (database on Neon, backend on Render, frontend on Vercel), follow [DEPLOY.md](DEPLOY.md).
 
 ---
 
