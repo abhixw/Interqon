@@ -1,0 +1,1126 @@
+slug: frontend
+name: Frontend Development
+short_name: Frontend
+position: 7
+description: >
+  HTML, CSS, JavaScript and React fundamentals that frontend and full-stack interviews test: how the
+  browser and the language actually work, not just the syntax.
+topics:
+  - title: HTML Fundamentals
+    difficulty: Easy
+    overview: >
+      HTML describes the structure and meaning of a page as a tree of elements that the browser turns
+      into the DOM.
+    explanation: |
+      A document starts with `<!DOCTYPE html>` (standards mode), then `<html lang>`, `<head>` (metadata,
+      title, styles, scripts) and `<body>` (content).
+
+      **Block** elements (`div`, `p`, `h1`, `section`) start on a new line and take full width;
+      **inline** elements (`span`, `a`, `strong`) flow within text.
+
+      **Script loading**: a plain `<script>` blocks HTML parsing while it downloads and runs. `defer`
+      downloads in parallel and runs after parsing, in order. `async` downloads in parallel and runs as
+      soon as it's ready, in any order.
+
+      Forms: use `<label for>`, the right `type` (`email`, `number`, `date`), `required`, `name`
+      attributes, and server-side validation as well.
+    concepts:
+      - Document structure and DOCTYPE
+      - Block vs inline elements
+      - script defer vs async
+      - Forms, labels and input types
+      - Meta viewport for responsive pages
+    questions:
+      - q: What is the difference between async and defer on script tags?
+        difficulty: Medium
+        answer: |
+          Both download the script without blocking HTML parsing. `defer` scripts execute after the document
+          is parsed, in the order they appear, before `DOMContentLoaded`. `async` scripts execute as soon as
+          they finish downloading, possibly before parsing ends and in any order. Use `defer` for app code
+          that needs the DOM or depends on other scripts; `async` for independent scripts such as analytics.
+        follow_ups:
+          - What does a script without either attribute do to page rendering?
+      - q: What is the purpose of the DOCTYPE declaration?
+        difficulty: Easy
+        answer: |
+          `<!DOCTYPE html>` tells the browser to render in standards mode. Without it, browsers use "quirks
+          mode", emulating old, inconsistent behaviour (for example a different box model), so layouts break
+          unpredictably.
+        follow_ups:
+          - What is the difference between an element and an attribute?
+      - q: What is the meta viewport tag and why is it needed?
+        difficulty: Easy
+        answer: |
+          `<meta name="viewport" content="width=device-width, initial-scale=1">` tells mobile browsers to
+          use the device's width as the layout width. Without it, phones render the page at a desktop width
+          (about 980px) and zoom out, so text is tiny and media queries don't fire as intended.
+        follow_ups:
+          - How do media queries relate to the viewport?
+
+  - title: Semantic HTML
+    difficulty: Easy
+    overview: >
+      Semantic elements describe what content is (header, nav, main, article, button), which helps
+      accessibility, SEO and maintainability.
+    explanation: |
+      Instead of `div` for everything, use elements with meaning: `header`, `nav`, `main`, `section`,
+      `article`, `aside`, `footer`, `figure`, `time`, `button`, `table` for tabular data.
+
+      Screen readers announce landmarks and roles from these elements, search engines understand the page
+      structure, and keyboard behaviour comes for free: a `<button>` is focusable and responds to Enter and
+      Space; a `<div onclick>` isn't and doesn't.
+
+      Headings should form an outline (`h1` → `h2` → `h3`), images need `alt` text, and form inputs need
+      labels. ARIA attributes fill gaps, but the first rule of ARIA is to prefer a native element.
+    concepts:
+      - Landmark elements
+      - Buttons vs links
+      - Heading hierarchy
+      - alt text and labels
+      - Use ARIA only when native HTML can't express it
+    questions:
+      - q: What is semantic HTML and why does it matter?
+        difficulty: Easy
+        answer: |
+          Using elements that describe their content's meaning (`nav`, `article`, `button`) instead of
+          generic `div`/`span`. It improves accessibility (screen readers and keyboard navigation), SEO
+          (search engines understand structure), and readability for developers.
+        follow_ups:
+          - When should you use section vs article vs div?
+      - q: Why should you use a button instead of a clickable div?
+        difficulty: Medium
+        answer: |
+          A `<button>` is focusable with Tab, activates with Enter and Space, is announced as a button by
+          screen readers, supports `disabled`, and submits forms when appropriate. A `div` with a click
+          handler needs `tabindex`, `role="button"` and key handlers to approximate this, and is easy to get
+          wrong. Use `<a href>` for navigation and `<button>` for actions.
+        follow_ups:
+          - How would you test a page's keyboard accessibility?
+
+  - title: CSS Fundamentals
+    difficulty: Easy
+    overview: >
+      CSS styles the page through selectors, the cascade, specificity, inheritance and the box model.
+    explanation: |
+      **Box model**: content → padding → border → margin. With `box-sizing: content-box` (default) width
+      excludes padding and border; with `border-box` width includes them (most resets set this).
+
+      **Cascade order**: origin and importance (`!important`), then **specificity**, then source order.
+      Specificity is counted as (inline styles, IDs, classes/attributes/pseudo-classes,
+      elements/pseudo-elements): `#nav .item a` = (0, 1, 1, 1).
+
+      **Positioning**: `static` (default), `relative` (offset from normal position), `absolute` (relative
+      to the nearest positioned ancestor), `fixed` (relative to the viewport), `sticky` (relative until a
+      scroll threshold).
+
+      Units: `px`, `%`, `em` (parent font size), `rem` (root font size), `vw/vh`.
+    concepts:
+      - Box model and box-sizing
+      - Specificity and the cascade
+      - Inheritance
+      - Positioning schemes
+      - Relative units (rem, em, %, vw)
+    questions:
+      - q: Explain the CSS box model.
+        difficulty: Easy
+        answer: |
+          Every element is a box of content, surrounded by padding, then border, then margin. With the default
+          `content-box`, `width: 200px; padding: 20px; border: 5px` renders 250px wide. With
+          `box-sizing: border-box` it stays 200px and the content shrinks. Vertical margins between blocks can
+          collapse into the larger of the two.
+        follow_ups:
+          - What is margin collapsing?
+      - q: How does CSS specificity work?
+        difficulty: Medium
+        answer: |
+          When rules conflict, the more specific selector wins: inline styles > IDs > classes, attributes and
+          pseudo-classes > elements and pseudo-elements. If specificity is equal, the later rule wins.
+          `!important` overrides normal declarations (avoid it). Example: `.btn.primary` (0,0,2,0) beats
+          `.btn` (0,0,1,0), and `#header a` (0,1,0,1) beats both.
+        follow_ups:
+          - Why do large codebases prefer single-class selectors (BEM, CSS modules, Tailwind)?
+      - q: What is the difference between position absolute, fixed and sticky?
+        difficulty: Medium
+        answer: |
+          `absolute` removes the element from flow and positions it relative to the nearest ancestor with a
+          non-static position. `fixed` positions relative to the viewport and stays put when scrolling.
+          `sticky` behaves like `relative` until the element reaches a scroll threshold (`top: 0`), then
+          sticks within its container.
+        follow_ups:
+          - Why might position sticky not work inside a container with overflow hidden?
+
+  - title: Flexbox and Grid
+    difficulty: Medium
+    overview: >
+      Flexbox lays out items in one dimension (a row or a column); Grid lays out items in two dimensions
+      (rows and columns).
+    explanation: |
+      **Flexbox** (`display: flex`): `flex-direction`, `justify-content` (main axis), `align-items` (cross
+      axis), `flex-wrap`, `gap`. Children use `flex: grow shrink basis` (e.g. `flex: 1`).
+
+      **Grid** (`display: grid`): define tracks with `grid-template-columns: repeat(3, 1fr)`, place items
+      with `grid-column`/`grid-row` or named `grid-template-areas`. Responsive without media queries:
+      `repeat(auto-fit, minmax(200px, 1fr))`.
+
+      Rule of thumb: Flexbox for components and alignment along one axis (navbars, button groups);
+      Grid for page layouts and card galleries. They combine well.
+    concepts:
+      - Main axis vs cross axis
+      - justify-content vs align-items
+      - flex-grow, flex-shrink, flex-basis
+      - fr units, repeat, minmax, auto-fit
+      - Grid template areas
+    questions:
+      - q: When would you use Flexbox vs Grid?
+        difficulty: Easy
+        answer: |
+          Flexbox when content flows along one axis and items should size by content (navbars, toolbars,
+          centring, a row of buttons). Grid when you need rows and columns aligned together (page layout,
+          dashboards, card galleries). Often a Grid page contains Flexbox components.
+        follow_ups:
+          - Can Grid do everything Flexbox can?
+      - q: How do you centre an element horizontally and vertically?
+        difficulty: Easy
+        answer: |
+          With Flexbox on the parent: `display: flex; justify-content: center; align-items: center;`.
+          With Grid: `display: grid; place-items: center;`. Both need the parent to have a height.
+        example: |
+          .wrapper {
+            display: grid;
+            place-items: center;
+            min-height: 100vh;
+          }
+        lang: css
+        follow_ups:
+          - How would you centre an absolutely positioned element?
+      - q: What does flex 1 mean?
+        difficulty: Medium
+        answer: |
+          It's shorthand for `flex-grow: 1; flex-shrink: 1; flex-basis: 0%`. Items start from zero size and
+          share the free space equally, so siblings with `flex: 1` get equal widths regardless of content.
+          `flex: auto` uses the content size as the basis instead.
+        follow_ups:
+          - Write a responsive card grid that needs no media queries.
+
+  - title: JavaScript Fundamentals
+    difficulty: Easy
+    overview: >
+      JavaScript's types, scoping, equality, `this` and prototypes - the core behaviour behind most
+      tricky interview snippets.
+    explanation: |
+      **Types**: primitives (`string`, `number`, `bigint`, `boolean`, `undefined`, `null`, `symbol`) are
+      copied by value; objects (including arrays and functions) are passed by reference.
+
+      **Declarations**: `var` is function-scoped and hoisted with `undefined`; `let`/`const` are
+      block-scoped and in the temporal dead zone until declared. `const` prevents reassignment, not
+      mutation.
+
+      **Equality**: `===` compares without type coercion; `==` coerces (`0 == ''` is true). Use `===`.
+
+      **`this`** depends on how a function is called: method call → the object; plain call → `undefined`
+      in strict mode; `new` → the new object; arrow functions take `this` from the enclosing scope.
+
+      **Prototypes**: objects inherit through the prototype chain; `class` is syntax over prototypes.
+    concepts:
+      - Primitives vs references
+      - var vs let vs const
+      - == vs ===
+      - How this is bound
+      - Prototype chain
+    questions:
+      - q: What is the difference between var, let and const?
+        difficulty: Easy
+        answer: |
+          `var` is function-scoped, can be redeclared, and is hoisted and initialised to `undefined`.
+          `let` and `const` are block-scoped, can't be redeclared in the same scope, and are hoisted but
+          uninitialised (temporal dead zone) until their declaration runs. `const` must be initialised and
+          can't be reassigned, but an object it refers to can still be mutated.
+        example: |
+          const user = { name: "Asha" };
+          user.name = "Ravi";      // allowed: mutation
+          // user = {};            // TypeError: reassignment
+        lang: javascript
+        follow_ups:
+          - Why does a for loop with var and setTimeout print the same number every time?
+      - q: What is the difference between == and ===?
+        difficulty: Easy
+        answer: |
+          `===` (strict equality) returns true only if type and value match. `==` converts operands to a
+          common type first, producing surprises: `0 == ''`, `null == undefined`, and `'1' == 1` are all
+          true. Prefer `===`; `x == null` is a common deliberate exception to check for null or undefined.
+        follow_ups:
+          - What does NaN === NaN return, and how do you test for NaN?
+      - q: How is this determined in JavaScript?
+        difficulty: Medium
+        answer: |
+          By the call site: `obj.method()` → `obj`; a standalone call `fn()` → `undefined` in strict mode
+          (the global object in sloppy mode); `new Fn()` → the new instance; `fn.call(x)`/`apply`/`bind` →
+          `x`. Arrow functions don't have their own `this`; they use the surrounding scope's, which is why
+          they're handy for callbacks inside methods.
+        example: |
+          const counter = {
+            count: 0,
+            start() {
+              setTimeout(() => { this.count++; }, 100);   // arrow keeps `this` = counter
+            },
+          };
+        lang: javascript
+        follow_ups:
+          - What does bind return?
+
+  - title: Hoisting
+    difficulty: Easy
+    overview: >
+      Declarations are registered before code runs, so some can be used before the line that declares
+      them - with very different results for var, let/const and functions.
+    explanation: |
+      During the creation phase of a scope, the engine registers declarations:
+      - **Function declarations** are hoisted with their body: callable before they appear.
+      - **`var`** is hoisted and initialised to `undefined`.
+      - **`let`, `const`, `class`** are hoisted but not initialised; accessing them before the
+        declaration throws a `ReferenceError` (temporal dead zone).
+      - **Function expressions** assigned to variables follow the variable's rules.
+
+      Nothing physically moves; it's a consequence of scope set-up before execution.
+    concepts:
+      - Creation phase vs execution phase
+      - Function declarations fully hoisted
+      - var initialised to undefined
+      - Temporal dead zone
+      - Function expressions are not hoisted with their body
+    questions:
+      - q: What will this code log, and why?
+        difficulty: Easy
+        answer: |
+          `undefined`, then `hi`, then a `ReferenceError`. `a` is a `var`, hoisted and initialised to
+          `undefined`. `greet` is a function declaration, hoisted with its body. `b` is a `let` in the
+          temporal dead zone until its declaration line.
+        example: |
+          console.log(a);    // undefined
+          greet();           // "hi"
+          console.log(b);    // ReferenceError: Cannot access 'b' before initialization
+
+          var a = 1;
+          let b = 2;
+          function greet() { console.log("hi"); }
+        lang: javascript
+        follow_ups:
+          - What happens if greet is written as const greet = () => {...} instead?
+      - q: What is the temporal dead zone?
+        difficulty: Medium
+        answer: |
+          The period between entering a scope and the line where a `let`, `const` or `class` is declared.
+          The binding exists (it shadows outer variables) but can't be read or written yet, so access throws
+          a `ReferenceError`. It catches bugs that `var`'s silent `undefined` would hide.
+        follow_ups:
+          - Does typeof on a variable in its TDZ throw?
+
+  - title: Closures
+    difficulty: Medium
+    overview: >
+      A closure is a function bundled with references to the variables of the scope where it was
+      created, so it can use them after that scope has returned.
+    explanation: |
+      Every function keeps a reference to its **lexical environment**. If an inner function is returned
+      or passed elsewhere, the variables it uses stay alive.
+
+      Uses: data privacy (module pattern), function factories, memoisation, callbacks and event handlers,
+      partial application, React hooks (each render's handlers close over that render's state).
+
+      Pitfalls: closures capture **variables, not values**; with `var` in a loop every callback shares
+      one variable. They can also keep large objects alive longer than expected (memory leaks).
+    concepts:
+      - Lexical scoping
+      - Functions remember their creation scope
+      - Private state via closures
+      - Loop variable capture with var vs let
+      - Stale closures in React
+    questions:
+      - q: What is a closure? Give a practical example.
+        difficulty: Medium
+        answer: |
+          A function that remembers the variables of the scope in which it was defined. A counter factory
+          keeps `count` private: only the returned functions can change it.
+        example: |
+          function makeCounter() {
+            let count = 0;
+            return {
+              increment: () => ++count,
+              get: () => count,
+            };
+          }
+          const c = makeCounter();
+          c.increment();
+          c.increment();
+          console.log(c.get());   // 2  (count isn't reachable any other way)
+        lang: javascript
+        follow_ups:
+          - How would you implement memoize(fn) with a closure?
+      - q: What does this loop print, and how do you fix it?
+        difficulty: Medium
+        answer: |
+          With `var` it prints `3 3 3`: there is one function-scoped `i`, and by the time the timeouts run the
+          loop has finished with `i = 3`. With `let`, each iteration gets a new binding, printing `0 1 2`.
+        example: |
+          for (var i = 0; i < 3; i++) {
+            setTimeout(() => console.log(i), 0);   // 3 3 3
+          }
+          for (let j = 0; j < 3; j++) {
+            setTimeout(() => console.log(j), 0);   // 0 1 2
+          }
+        lang: javascript
+        follow_ups:
+          - How was this fixed before let existed?
+      - q: What is a stale closure in React?
+        difficulty: Hard
+        answer: |
+          A callback created during one render closes over that render's state. If it runs later (inside a
+          `setInterval`, or an effect with missing dependencies) it sees old values. Fixes: include the value
+          in the effect's dependency array, use the functional updater `setCount(c => c + 1)`, or keep the
+          latest value in a `useRef`.
+        follow_ups:
+          - Why does the eslint exhaustive-deps rule exist?
+
+  - title: Promises
+    difficulty: Medium
+    overview: >
+      A Promise represents a value that will be available later - fulfilled, rejected, or still pending -
+      and lets asynchronous steps be chained without nested callbacks.
+    explanation: |
+      States: **pending** → **fulfilled** (with a value) or **rejected** (with a reason). Once settled it
+      never changes.
+
+      `.then(onFulfilled, onRejected)` returns a **new** promise, so steps chain; returning a promise from
+      a `.then` waits for it. `.catch` handles errors anywhere earlier in the chain; `.finally` runs either
+      way.
+
+      Combinators:
+      - `Promise.all` — all succeed (fails fast on the first rejection).
+      - `Promise.allSettled` — wait for all, report each result.
+      - `Promise.race` — first to settle.
+      - `Promise.any` — first to fulfil.
+
+      Promise callbacks run as **microtasks**.
+    concepts:
+      - Pending, fulfilled, rejected
+      - Chaining returns new promises
+      - Error propagation and catch
+      - all, allSettled, race, any
+      - Microtask queue
+    questions:
+      - q: What is a Promise and how is it better than callbacks?
+        difficulty: Easy
+        answer: |
+          An object representing the eventual result of an async operation. Compared with nested callbacks it
+          gives flat chains instead of "callback hell", one place to handle errors (`.catch`), guarantees a
+          callback runs at most once, and composes with `Promise.all` and `async/await`.
+        follow_ups:
+          - How do you convert a callback-based function into one that returns a promise?
+      - q: What is the difference between Promise.all and Promise.allSettled?
+        difficulty: Medium
+        answer: |
+          `Promise.all` resolves with an array of values when every promise fulfils, and rejects immediately
+          when any one rejects (other results are lost). `Promise.allSettled` always waits for all and
+          resolves with `{status, value | reason}` for each, so you can show partial results.
+        example: |
+          const results = await Promise.allSettled([fetchUser(), fetchOrders(), fetchCart()]);
+          for (const r of results) {
+            if (r.status === "fulfilled") render(r.value);
+            else showError(r.reason);
+          }
+        lang: javascript
+        follow_ups:
+          - How would you limit concurrency to 3 requests at a time?
+      - q: Implement a simple Promise.all.
+        difficulty: Hard
+        answer: |
+          Track results by index and a counter; resolve when all are done, reject on the first failure.
+          `Promise.resolve` wraps non-promise values.
+        example: |
+          function promiseAll(items) {
+            return new Promise((resolve, reject) => {
+              const results = new Array(items.length);
+              let done = 0;
+              if (items.length === 0) return resolve(results);
+              items.forEach((item, i) => {
+                Promise.resolve(item).then((value) => {
+                  results[i] = value;
+                  if (++done === items.length) resolve(results);
+                }, reject);
+              });
+            });
+          }
+        lang: javascript
+        follow_ups:
+          - Why do we store results by index instead of pushing them?
+
+  - title: Async/Await
+    difficulty: Medium
+    overview: >
+      async/await is syntax on top of promises that lets asynchronous code read like synchronous code.
+    explanation: |
+      An `async` function always returns a promise. `await` pauses that function (not the thread) until
+      the promise settles, then resumes with the value or throws the rejection, so `try/catch` handles
+      errors.
+
+      Common mistake: awaiting independent operations one after another makes them sequential. Start them
+      together and `await Promise.all([...])`.
+
+      `await` inside `forEach` doesn't wait; use `for...of` for sequential loops or `Promise.all` with
+      `map` for parallel ones.
+    concepts:
+      - async functions return promises
+      - await suspends the function, not the thread
+      - try/catch for errors
+      - Sequential vs parallel awaits
+      - forEach doesn't await
+    questions:
+      - q: How do you run independent async calls in parallel with async/await?
+        difficulty: Medium
+        answer: |
+          Start all of them first, then await together. Awaiting each in turn makes the total time the sum of
+          all calls instead of the slowest one.
+        example: |
+          // Sequential: ~300ms if each takes 100ms
+          const a = await getA();
+          const b = await getB();
+          const c = await getC();
+
+          // Parallel: ~100ms
+          const [a2, b2, c2] = await Promise.all([getA(), getB(), getC()]);
+        lang: javascript
+        follow_ups:
+          - What happens to the other calls if one of them rejects?
+      - q: Why doesn't await work as expected inside forEach?
+        difficulty: Medium
+        answer: |
+          `forEach` ignores the promise returned by an async callback, so it fires all callbacks and returns
+          immediately; code after the loop runs before they finish and rejections go unhandled. Use
+          `for (const x of items) { await f(x); }` for sequential work or `await Promise.all(items.map(f))`
+          for parallel work.
+        follow_ups:
+          - How do you handle errors from each item without stopping the others?
+
+  - title: Event Loop
+    difficulty: Hard
+    overview: >
+      JavaScript runs on a single thread; the event loop decides when queued callbacks run, with
+      microtasks always drained before the next macrotask.
+    explanation: |
+      Pieces: the **call stack**, **Web APIs** / Node APIs (timers, network, DOM events) that run work
+      outside the JS thread, the **macrotask queue** (setTimeout, setInterval, I/O, UI events) and the
+      **microtask queue** (promise callbacks, `queueMicrotask`, `MutationObserver`).
+
+      Loop: run the current task until the stack is empty → run **all** microtasks (including ones they
+      add) → render if needed (browser) → take the next macrotask.
+
+      So `Promise.resolve().then(f)` always runs before `setTimeout(g, 0)`. Long synchronous code blocks
+      everything, including rendering and input; split it up or move it to a Web Worker.
+    concepts:
+      - Single-threaded call stack
+      - Macrotasks vs microtasks
+      - Microtasks drain completely before the next task
+      - Rendering happens between tasks
+      - Blocking the main thread
+    questions:
+      - q: What is the output order of this code?
+        difficulty: Hard
+        answer: |
+          `1, 4, 3, 2`. Synchronous code runs first (1, 4). Then the microtask queue drains (the promise
+          callback logs 3). Only then does the event loop take the timer macrotask (2), even though its delay
+          was 0.
+        example: |
+          console.log(1);
+          setTimeout(() => console.log(2), 0);
+          Promise.resolve().then(() => console.log(3));
+          console.log(4);
+          // 1, 4, 3, 2
+        lang: javascript
+        follow_ups:
+          - Where does a callback scheduled with queueMicrotask run in this order?
+          - What would an infinite chain of microtasks do to the page?
+      - q: What is the output order with async functions?
+        difficulty: Hard
+        answer: |
+          `A, C, E, D, B`. `run()` logs A synchronously, then awaits; everything after `await` is queued as a
+          microtask. Synchronous code continues (C, E). Microtasks run next (D). The timeout runs last (B).
+        example: |
+          async function run() {
+            console.log("A");
+            await null;
+            console.log("D");
+          }
+          setTimeout(() => console.log("B"), 0);
+          run();
+          console.log("C");
+          console.log("E");
+          // A, C, E, D, B
+        lang: javascript
+        follow_ups:
+          - How would you keep a long computation from freezing the UI?
+      - q: If JavaScript is single-threaded, how does it handle many network requests at once?
+        difficulty: Medium
+        answer: |
+          The JS thread only starts requests and handles their results. The actual waiting happens in the
+          browser's network stack (or libuv in Node), outside the JS thread. When a response arrives, its
+          callback is queued and the event loop runs it when the stack is free. Concurrency comes from
+          non-blocking I/O, not parallel JS execution.
+        follow_ups:
+          - How do Web Workers differ from this model?
+
+  - title: DOM Manipulation
+    difficulty: Easy
+    overview: >
+      The DOM is the browser's live tree of the page; JavaScript reads and changes it to update the UI,
+      and events bubble through it.
+    explanation: |
+      Selecting: `document.querySelector`, `querySelectorAll`, `getElementById`. Changing:
+      `textContent` (safe), `innerHTML` (parses HTML - XSS risk with user input), `classList`,
+      `setAttribute`, `append`, `remove`.
+
+      **Events** propagate in three phases: capture (window → target), target, bubble (target → window).
+      `addEventListener(type, fn, { capture, once, passive })`. **Event delegation** attaches one listener
+      to a parent and uses `event.target` to handle many children, including ones added later.
+
+      Performance: DOM writes can trigger **reflow** (layout) and **repaint**. Batch reads and writes,
+      avoid reading layout (`offsetHeight`) right after writing, and use `DocumentFragment` for many inserts.
+    concepts:
+      - Selecting and updating nodes
+      - textContent vs innerHTML
+      - Capture, target and bubble phases
+      - Event delegation
+      - Reflow and repaint
+    questions:
+      - q: What is event delegation and why is it useful?
+        difficulty: Medium
+        answer: |
+          Attaching one listener to a common ancestor instead of one per child, relying on bubbling, and
+          checking `event.target` to see which child was clicked. It uses less memory and automatically
+          handles elements added later.
+        example: |
+          document.querySelector("#todo-list").addEventListener("click", (e) => {
+            const item = e.target.closest("li");
+            if (!item) return;
+            item.classList.toggle("done");
+          });
+        lang: javascript
+        follow_ups:
+          - Which events don't bubble?
+      - q: What is the difference between event.stopPropagation and event.preventDefault?
+        difficulty: Easy
+        answer: |
+          `stopPropagation()` stops the event from travelling further through the capture/bubble path, so
+          ancestors' listeners don't run. `preventDefault()` cancels the browser's default action (following
+          a link, submitting a form) but lets the event keep propagating.
+        follow_ups:
+          - Why are passive event listeners recommended for scroll and touch events?
+      - q: Why is innerHTML with user input dangerous?
+        difficulty: Medium
+        answer: |
+          `innerHTML` parses the string as HTML, so input like `<img src=x onerror="stealCookies()">` runs
+          script: a cross-site scripting (XSS) vulnerability. Use `textContent` for text, build elements with
+          `createElement`, or sanitise HTML with a library such as DOMPurify. React escapes text by default;
+          `dangerouslySetInnerHTML` bypasses that.
+        follow_ups:
+          - What does a Content Security Policy add as a defence?
+
+  - title: React Fundamentals
+    difficulty: Easy
+    overview: >
+      React builds UIs from components: functions that take props and return a description of the UI,
+      re-rendered when state changes.
+    explanation: |
+      **Declarative**: you describe what the UI should look like for a given state; React updates the DOM.
+
+      **Components** are functions returning JSX. JSX compiles to `React.createElement` (or the JSX
+      runtime) calls that create plain objects describing elements.
+
+      **Data flows down** through props; **events flow up** through callbacks passed as props.
+
+      **Lists** need a stable `key` per item so React can match items between renders (not the array index
+      when items can be reordered or removed).
+
+      **Rendering is pure**: given the same props and state, a component should return the same JSX and
+      do no side effects (those go in event handlers or effects).
+    concepts:
+      - Declarative UI
+      - Components and JSX
+      - One-way data flow
+      - Keys in lists
+      - Pure rendering
+    questions:
+      - q: What is JSX?
+        difficulty: Easy
+        answer: |
+          A syntax extension that lets you write HTML-like markup in JavaScript. A compiler (Babel,
+          TypeScript, esbuild) turns `<Button size="lg">Save</Button>` into a function call creating an object
+          `{ type: Button, props: { size: "lg", children: "Save" } }`. Expressions go in `{}`; attributes use
+          camelCase (`className`, `onClick`).
+        follow_ups:
+          - Why does JSX use className instead of class?
+      - q: Why do list items need keys, and why is the index a bad key?
+        difficulty: Medium
+        answer: |
+          Keys let React match list items between renders so it can reuse DOM nodes and component state for
+          the same item. If you use the array index and an item is inserted or removed, indexes shift: React
+          reuses the wrong component instances, so input values, focus or local state end up on the wrong row.
+          Use a stable unique id from the data.
+        follow_ups:
+          - When is using the index as a key acceptable?
+
+  - title: Virtual DOM
+    difficulty: Medium
+    overview: >
+      React keeps a lightweight description of the UI in memory, compares the new one with the previous
+      one, and applies only the differences to the real DOM.
+    explanation: |
+      On a state change React re-runs the affected components, producing a new element tree. The
+      **reconciliation** algorithm diffs it against the previous tree with two heuristics that make it
+      O(n):
+      1. Elements of **different types** produce different subtrees (tear down and rebuild).
+      2. **Keys** identify which children are the same across renders.
+
+      Then React **commits** the minimal DOM changes. React Fiber splits rendering into interruptible units
+      so urgent updates (typing) can pre-empt less urgent ones (transitions).
+
+      The Virtual DOM isn't free; its value is a simple programming model with good-enough performance.
+      Frameworks like Svelte and Solid skip it with compile-time or fine-grained updates.
+    concepts:
+      - Render phase vs commit phase
+      - Reconciliation heuristics
+      - Keys guide the diff
+      - Fiber and interruptible rendering
+      - Virtual DOM is not automatically faster
+    questions:
+      - q: What is the Virtual DOM and how does reconciliation work?
+        difficulty: Medium
+        answer: |
+          The Virtual DOM is a tree of JavaScript objects describing the UI. When state changes, React builds
+          a new tree, diffs it against the previous one (reconciliation) and updates only the changed parts of
+          the real DOM. The diff assumes different element types mean different subtrees and uses keys to
+          match children, which makes it linear time.
+        follow_ups:
+          - Is the Virtual DOM always faster than direct DOM manipulation?
+      - q: What happens if you change a component's element type, for example div to section?
+        difficulty: Hard
+        answer: |
+          React treats it as a different subtree: it unmounts the old one (destroying its DOM nodes and the
+          state of components inside) and mounts a new one. The same happens if a component is defined inside
+          another component's body, because each render creates a new component type, which is why that
+          pattern resets state on every render.
+        follow_ups:
+          - How can you deliberately reset a component's state?
+
+  - title: Props and State
+    difficulty: Easy
+    overview: >
+      Props are inputs a component receives from its parent; state is data a component owns and changes
+      over time, triggering re-renders.
+    explanation: |
+      **Props** are read-only. To change something the parent owns, call a callback the parent passed.
+
+      **State** (`useState`) persists between renders. Setting state schedules a re-render; updates are
+      batched, and the new value is visible on the next render, not immediately after the setter call.
+
+      **Lifting state up**: when two siblings need the same data, move the state to their closest common
+      parent and pass it down.
+
+      **Derived values** should be computed during render instead of stored in state (store `items`,
+      compute `items.length` and filtered lists).
+    concepts:
+      - Props are read-only inputs
+      - State is owned and private
+      - Lifting state up
+      - Don't duplicate derived data in state
+      - Immutable updates
+    questions:
+      - q: What is the difference between props and state?
+        difficulty: Easy
+        answer: |
+          Props are passed from parent to child and are read-only for the child. State is managed inside the
+          component with `useState`/`useReducer` and can be updated by it. Both trigger a re-render when they
+          change. A parent's state often becomes a child's props.
+        follow_ups:
+          - What is prop drilling, and how do you avoid it?
+      - q: Why must state be updated immutably?
+        difficulty: Medium
+        answer: |
+          React decides whether to re-render by comparing the new state with the old using `Object.is`. If you
+          mutate an array or object and set the same reference, React sees no change and may skip the update;
+          memoised children and effects also rely on reference changes. Create new objects instead.
+        example: |
+          // Wrong: same array reference
+          todos.push(newTodo);
+          setTodos(todos);
+
+          // Right: new array
+          setTodos([...todos, newTodo]);
+          setTodos(todos.map(t => t.id === id ? { ...t, done: !t.done } : t));
+        lang: javascript
+        follow_ups:
+          - Why does calling setCount(count + 1) three times in a handler only add one?
+
+  - title: React Hooks
+    difficulty: Medium
+    overview: >
+      Hooks let function components use state, side effects, context, refs and memoisation.
+    explanation: |
+      Core hooks: `useState`, `useEffect`, `useContext`, `useRef`, `useMemo`, `useCallback`, `useReducer`,
+      plus `useId`, `useTransition`, `useLayoutEffect`.
+
+      **Rules of hooks**: call them only at the top level of a component or custom hook (not in loops,
+      conditions or nested functions), because React identifies each hook by its call order.
+
+      **Custom hooks** (`useFetch`, `useDebounce`) extract reusable stateful logic; each component using
+      them gets its own state.
+
+      `useRef` holds a mutable value that persists across renders without causing re-renders (DOM nodes,
+      timers, latest values). `useMemo` caches a computed value; `useCallback` caches a function identity.
+      Use them for measured performance problems, not everywhere.
+    concepts:
+      - Rules of hooks and call order
+      - Custom hooks
+      - useRef for mutable values and DOM nodes
+      - useMemo and useCallback
+      - useReducer for complex state
+    questions:
+      - q: Why can't hooks be called conditionally?
+        difficulty: Medium
+        answer: |
+          React stores hook state in a list per component and matches each hook call to its slot by call
+          order. If a hook is skipped on some renders, every later hook reads the wrong slot, corrupting
+          state. Put the condition inside the hook (inside the effect, or after the hook call) instead.
+        follow_ups:
+          - How does the eslint rules-of-hooks plugin detect violations?
+      - q: What is the difference between useMemo and useCallback?
+        difficulty: Medium
+        answer: |
+          `useMemo(() => compute(a, b), [a, b])` caches the **result** of a computation until dependencies
+          change. `useCallback(fn, deps)` caches the **function itself**; it's `useMemo(() => fn, deps)`.
+          Use `useCallback` when passing callbacks to memoised children or as effect dependencies.
+        follow_ups:
+          - When does memoisation make performance worse?
+      - q: Write a custom hook that debounces a value.
+        difficulty: Medium
+        answer: |
+          Keep the debounced value in state and update it after the input stops changing for `delay` ms,
+          clearing the timer when the value changes or the component unmounts.
+        example: |
+          import { useEffect, useState } from "react";
+
+          export function useDebounce<T>(value: T, delay = 300): T {
+            const [debounced, setDebounced] = useState(value);
+            useEffect(() => {
+              const id = setTimeout(() => setDebounced(value), delay);
+              return () => clearTimeout(id);
+            }, [value, delay]);
+            return debounced;
+          }
+        lang: typescript
+        follow_ups:
+          - How would you use it to avoid an API call on every keystroke?
+
+  - title: useState
+    difficulty: Easy
+    overview: >
+      useState gives a component a state variable and a setter; calling the setter schedules a re-render
+      with the new value.
+    explanation: |
+      `const [count, setCount] = useState(0)`.
+
+      - The initial value is used only on the first render; pass a function (`useState(() => expensive())`)
+        to compute it lazily.
+      - The setter accepts a value or an **updater function** `setCount(c => c + 1)`, which receives the
+        latest pending state. Use it when the new state depends on the old.
+      - Updates are **batched** in event handlers (and everywhere since React 18), and `count` inside the
+        current render doesn't change after calling the setter.
+      - Setting the same value (by `Object.is`) bails out of re-rendering.
+    concepts:
+      - State persists across renders
+      - Updater functions
+      - Batching
+      - Lazy initial state
+      - State is a snapshot per render
+    questions:
+      - q: Why does this increment by 1 instead of 3?
+        difficulty: Medium
+        answer: |
+          Each `setCount(count + 1)` uses `count` from the current render's snapshot (0), so all three ask for
+          1. Use the updater form so each call builds on the previous pending value.
+        example: |
+          function Counter() {
+            const [count, setCount] = useState(0);
+            function addThree() {
+              setCount(count + 1);   // 0 + 1
+              setCount(count + 1);   // 0 + 1
+              setCount(count + 1);   // 0 + 1  → count becomes 1
+              // Fix: setCount(c => c + 1) three times → 3
+            }
+            return <button onClick={addThree}>{count}</button>;
+          }
+        lang: jsx
+        follow_ups:
+          - What does console.log(count) right after setCount print?
+      - q: When should you use useReducer instead of useState?
+        difficulty: Medium
+        answer: |
+          When state has several related fields updated together, when the next state depends on the previous
+          in complex ways, or when you want update logic in one testable pure function (`reducer(state,
+          action)`). `useState` is simpler for independent values.
+        follow_ups:
+          - How do useReducer and Context together resemble Redux?
+
+  - title: useEffect
+    difficulty: Medium
+    overview: >
+      useEffect synchronises a component with something outside React - network, subscriptions, timers,
+      the DOM - after the component renders.
+    explanation: |
+      `useEffect(setup, deps)` runs `setup` after the commit. The **dependency array** controls when it
+      re-runs:
+      - no array → after every render;
+      - `[]` → after the first render only (mount);
+      - `[a, b]` → when `a` or `b` change.
+
+      The setup can return a **cleanup** function, run before the effect re-runs and on unmount
+      (unsubscribe, clear timers, abort requests).
+
+      In development, Strict Mode mounts, unmounts and re-mounts components to expose missing cleanups.
+
+      Don't use effects for things that can be computed during render or handled in event handlers; that
+      causes extra renders and bugs.
+    concepts:
+      - Runs after commit
+      - Dependency array semantics
+      - Cleanup functions
+      - Race conditions in data fetching
+      - You might not need an effect
+    questions:
+      - q: Explain the dependency array of useEffect.
+        difficulty: Easy
+        answer: |
+          Without it, the effect runs after every render. With `[]`, it runs once after mount (and its
+          cleanup on unmount). With values, it runs after mount and whenever any listed value changed since
+          the last render (compared with `Object.is`). List every reactive value the effect reads, otherwise
+          it uses stale values.
+        follow_ups:
+          - Why can putting an object literal in the dependency array cause an infinite loop?
+      - q: How do you avoid race conditions when fetching data in useEffect?
+        difficulty: Hard
+        answer: |
+          If `userId` changes quickly, an older request can resolve after a newer one and overwrite the data.
+          Ignore stale responses with a cleanup flag or cancel them with `AbortController`. In real apps, a
+          data library (TanStack Query, SWR) handles this plus caching.
+        example: |
+          useEffect(() => {
+            const controller = new AbortController();
+            fetch(`/api/users/${userId}`, { signal: controller.signal })
+              .then((r) => r.json())
+              .then(setUser)
+              .catch((e) => { if (e.name !== "AbortError") setError(e); });
+            return () => controller.abort();   // cancel when userId changes or on unmount
+          }, [userId]);
+        lang: javascript
+        follow_ups:
+          - Why does React Strict Mode run effects twice in development?
+      - q: What is the difference between useEffect and useLayoutEffect?
+        difficulty: Medium
+        answer: |
+          `useEffect` runs after the browser paints, so it doesn't block rendering. `useLayoutEffect` runs
+          synchronously after DOM updates but before paint; use it to measure layout and adjust before the
+          user sees a flicker (tooltips positioning). Prefer `useEffect` otherwise.
+        follow_ups:
+          - Why does useLayoutEffect warn during server-side rendering?
+
+  - title: Context API
+    difficulty: Medium
+    overview: >
+      Context passes data deep into the component tree without threading props through every level.
+    explanation: |
+      `const ThemeContext = createContext(defaultValue)`; wrap a subtree in
+      `<ThemeContext.Provider value={...}>`; read with `useContext(ThemeContext)` anywhere below.
+
+      Good for app-wide, rarely changing values: theme, locale, current user, feature flags.
+
+      **Performance**: every consumer re-renders when the provider's `value` changes. Passing a new object
+      literal each render re-renders all consumers. Memoise the value, split contexts by concern, or use a
+      state library with selectors for frequently changing global state.
+    concepts:
+      - createContext, Provider, useContext
+      - Avoiding prop drilling
+      - Consumers re-render on value change
+      - Memoise provider values
+      - Context is not a full state manager
+    questions:
+      - q: When should you use Context, and what are its drawbacks?
+        difficulty: Medium
+        answer: |
+          Use it for data many components need at different depths and that changes rarely (theme, auth,
+          locale). Drawbacks: every consumer re-renders when the value changes, there are no selectors to
+          subscribe to part of the value, and overuse hides data flow. For frequently updated global state,
+          use Zustand/Redux or keep state local.
+        example: |
+          const AuthContext = createContext(null);
+
+          function AuthProvider({ children }) {
+            const [user, setUser] = useState(null);
+            const value = useMemo(() => ({ user, setUser }), [user]);
+            return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+          }
+
+          function Navbar() {
+            const { user } = useContext(AuthContext);
+            return <span>{user ? user.name : "Guest"}</span>;
+          }
+        lang: jsx
+        follow_ups:
+          - Why is the value wrapped in useMemo here?
+      - q: What is prop drilling?
+        difficulty: Easy
+        answer: |
+          Passing props through intermediate components that don't use them, just so a deeply nested child
+          can receive them. It makes refactoring painful. Alternatives: Context, component composition
+          (passing elements as `children`), or a state library.
+        follow_ups:
+          - How can composition avoid prop drilling without Context?
+
+  - title: React Router
+    difficulty: Easy
+    overview: >
+      React Router maps URLs to components in a single-page app, handling navigation without full page
+      reloads.
+    explanation: |
+      In a SPA the server returns the same HTML for every path; the router reads `window.location` and
+      renders the matching components. Navigation uses the History API (`pushState`) so the page doesn't
+      reload.
+
+      Key pieces: `<BrowserRouter>` (or data routers via `createBrowserRouter`), `<Routes>`/`<Route
+      path element>`, nested routes with `<Outlet>`, `<Link>`/`<NavLink>`, `useNavigate`, `useParams`
+      (`/users/:id`), `useSearchParams`, and protected routes that redirect when not logged in.
+
+      Deployment detail: configure the server to serve `index.html` for unknown paths so deep links work.
+    concepts:
+      - Client-side routing with the History API
+      - Route params and search params
+      - Nested routes and Outlet
+      - Protected routes
+      - SPA fallback on the server
+    questions:
+      - q: How do you implement a protected route?
+        difficulty: Medium
+        answer: |
+          Wrap the private routes in a component that checks authentication and either renders the children
+          (`<Outlet />`) or redirects to login, remembering where the user wanted to go. The server must
+          still enforce authorisation on every API call; the client check is only for UX.
+        example: |
+          function RequireAuth() {
+            const { user, loading } = useAuth();
+            const location = useLocation();
+            if (loading) return <Spinner />;
+            if (!user) return <Navigate to="/login" replace state={{ from: location }} />;
+            return <Outlet />;
+          }
+
+          <Route element={<RequireAuth />}>
+            <Route path="/dashboard" element={<Dashboard />} />
+          </Route>
+        lang: jsx
+        follow_ups:
+          - Why isn't a client-side route guard enough for security?
+      - q: Why do deep links return 404 after deploying a React SPA, and how do you fix it?
+        difficulty: Medium
+        answer: |
+          Visiting `/dashboard` directly makes the server look for a `/dashboard` file, which doesn't exist;
+          the router only works once `index.html` has loaded. Configure the server or CDN to fall back to
+          `index.html` for non-file paths (`try_files $uri /index.html` in Nginx).
+        follow_ups:
+          - What is the difference between BrowserRouter and HashRouter?
+
+  - title: Component Lifecycle
+    difficulty: Medium
+    overview: >
+      Components mount, update and unmount. Class components had lifecycle methods; function components
+      express the same phases with effects.
+    explanation: |
+      | Phase | Class component | Function component |
+      |---|---|---|
+      | Mount | constructor, render, componentDidMount | render, then `useEffect(..., [])` |
+      | Update | render, componentDidUpdate | render, then effects whose deps changed |
+      | Unmount | componentWillUnmount | cleanup returned from effects |
+      | Errors | componentDidCatch / getDerivedStateFromError | error boundaries (still class-based) |
+
+      Think in terms of **synchronisation** rather than lifecycle: "keep this subscription in sync with
+      `roomId`" is an effect with `[roomId]` and a cleanup, which handles mount, change and unmount in one
+      place.
+    concepts:
+      - Mount, update, unmount
+      - Lifecycle methods vs effects
+      - Cleanup on unmount
+      - Error boundaries
+      - shouldComponentUpdate vs React.memo
+    questions:
+      - q: How do you replicate componentDidMount, componentDidUpdate and componentWillUnmount with hooks?
+        difficulty: Medium
+        answer: |
+          `useEffect(() => {...}, [])` runs after mount; its returned cleanup runs on unmount.
+          `useEffect(() => {...}, [dep])` runs after mount and after updates where `dep` changed. Rather than
+          mapping methods one to one, write one effect per concern with its own dependencies.
+        example: |
+          useEffect(() => {
+            const socket = connect(roomId);       // "did mount" and "did update" for roomId
+            return () => socket.disconnect();      // "will unmount" and before reconnecting
+          }, [roomId]);
+        lang: javascript
+        follow_ups:
+          - How does React.memo relate to shouldComponentUpdate?
+      - q: What is an error boundary?
+        difficulty: Medium
+        answer: |
+          A class component implementing `static getDerivedStateFromError` (and optionally
+          `componentDidCatch`) that catches errors thrown while rendering its children and shows a fallback UI
+          instead of unmounting the whole app. It doesn't catch errors in event handlers, async code or
+          server rendering. Libraries like react-error-boundary wrap it for function components.
+        follow_ups:
+          - Where in an app would you place error boundaries?
+
+  - title: State Management
+    difficulty: Hard
+    overview: >
+      Choosing where state lives - local component state, lifted state, context, a global store or a
+      server-cache library - is one of the main architecture decisions in a React app.
+    explanation: |
+      Classify state first:
+      - **Local UI state** (open/closed, input text): `useState` in the component.
+      - **Shared UI state** between nearby components: lift it up.
+      - **App-wide client state** (theme, auth, cart): Context or a store (Zustand, Redux Toolkit, Jotai).
+      - **Server state** (data from APIs): a server-cache library (TanStack Query, SWR, RTK Query) that
+        handles caching, refetching, deduplication and loading/error states.
+      - **URL state** (filters, page, selected tab): the URL's search params, so it's shareable.
+
+      Redux: a single store, state changed by dispatching actions to pure reducers; predictable and
+      debuggable (time travel), with more boilerplate (reduced by Redux Toolkit).
+    concepts:
+      - Local vs shared vs global vs server state
+      - Lifting state and colocation
+      - Redux - store, actions, reducers
+      - Server-state libraries
+      - URL as state
+    questions:
+      - q: How do you decide between local state, Context and Redux?
+        difficulty: Medium
+        answer: |
+          Start local and lift only as far as needed. Use Context for low-frequency global values (theme,
+          auth). Use a store like Redux Toolkit or Zustand when many components read and update complex
+          shared client state, when you need selectors to limit re-renders, or devtools and middleware.
+          Don't put API data in Redux by hand; use TanStack Query or RTK Query.
+        follow_ups:
+          - What problems does TanStack Query solve that useEffect + useState doesn't?
+      - q: Explain the Redux data flow.
+        difficulty: Medium
+        answer: |
+          The UI dispatches an **action** (`{ type: "cart/add", payload: item }`). The store passes the current
+          state and the action to the **reducer**, a pure function returning the new state. The store saves
+          it and notifies subscribers; components using selectors re-render if their selected slice changed.
+          Side effects live in middleware (thunks, sagas) or RTK Query.
+        follow_ups:
+          - Why must reducers be pure?

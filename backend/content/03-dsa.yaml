@@ -1,0 +1,1590 @@
+slug: dsa
+name: Data Structures and Algorithms
+short_name: DSA
+position: 3
+description: >
+  A curated set of placement-interview problems, organised by pattern. Each problem walks from the
+  brute-force idea to the optimised approach with complexity analysis and code, so you can explain
+  your thinking, not just the answer.
+topics:
+  - title: Arrays
+    difficulty: Easy
+    overview: >
+      Contiguous memory with O(1) index access. Most array problems are solved by a single pass that
+      keeps a little running state instead of nested loops.
+    explanation: |
+      Arrays give **O(1)** random access and cache-friendly iteration; inserting or deleting in the
+      middle costs **O(n)** because elements shift. Dynamic arrays (Python `list`, Java `ArrayList`)
+      double capacity when full, so appends are **amortised O(1)**.
+
+      Common techniques: running min/max, prefix sums, Kadane's algorithm, in-place swaps, and
+      prefix/suffix products. Always ask about constraints: size, negative numbers, duplicates, and
+      whether you may modify the input.
+    concepts:
+      - O(1) access, O(n) insert/delete in the middle
+      - Amortised O(1) append for dynamic arrays
+      - Prefix sums turn range sums into O(1) lookups
+      - Kadane's algorithm for maximum subarray
+      - Ask whether the input may be modified
+    problems:
+      - title: Best Time to Buy and Sell Stock
+        difficulty: Easy
+        statement: |
+          Given `prices[i]`, the price of a stock on day `i`, choose one day to buy and a later day to
+          sell. Return the maximum profit, or 0 if no profit is possible.
+          Example: `[7,1,5,3,6,4]` → `5` (buy at 1, sell at 6).
+        brute: |
+          Try every pair `(i, j)` with `i < j` and track the best `prices[j] - prices[i]`.
+          O(n²) time, O(1) space.
+        optimized: |
+          Scan once, keeping the lowest price seen so far. At each day the best sale is
+          `price - min_so_far`.
+        algorithm: |
+          1. `min_price = ∞`, `best = 0`.
+          2. For each price: `min_price = min(min_price, price)`; `best = max(best, price - min_price)`.
+          3. Return `best`.
+        time: O(n)
+        space: O(1)
+        code: |
+          def max_profit(prices: list[int]) -> int:
+              min_price, best = float("inf"), 0
+              for p in prices:
+                  min_price = min(min_price, p)
+                  best = max(best, p - min_price)
+              return best
+        follow_ups:
+          - What if you can buy and sell multiple times?
+          - What if there is a transaction fee or a cooldown day?
+      - title: Maximum Subarray (Kadane's Algorithm)
+        difficulty: Medium
+        statement: |
+          Find the contiguous subarray with the largest sum and return the sum.
+          Example: `[-2,1,-3,4,-1,2,1,-5,4]` → `6` (`[4,-1,2,1]`).
+        brute: |
+          For each start index, extend to every end index while summing. O(n²) time.
+        optimized: |
+          Kadane's algorithm: at each element decide whether to extend the current subarray or start a
+          new one here. A negative running sum can only hurt what follows, so drop it.
+        algorithm: |
+          1. `cur = best = nums[0]`.
+          2. For each next `x`: `cur = max(x, cur + x)`; `best = max(best, cur)`.
+          3. Return `best`. Works when all numbers are negative.
+        time: O(n)
+        space: O(1)
+        code: |
+          def max_subarray(nums: list[int]) -> int:
+              cur = best = nums[0]
+              for x in nums[1:]:
+                  cur = max(x, cur + x)
+                  best = max(best, cur)
+              return best
+        follow_ups:
+          - Return the start and end indices of the subarray as well.
+          - How would you solve it with divide and conquer?
+          - What changes for the maximum product subarray?
+      - title: Product of Array Except Self
+        difficulty: Medium
+        statement: |
+          Return `answer` where `answer[i]` is the product of all elements except `nums[i]`, without
+          using division, in O(n).
+          Example: `[1,2,3,4]` → `[24,12,8,6]`.
+        brute: |
+          For each `i`, multiply every other element. O(n²). Using total product / `nums[i]` fails with
+          zeros and is disallowed.
+        optimized: |
+          `answer[i] = (product of everything left of i) × (product of everything right of i)`.
+          Fill left products in one pass, then multiply by a running right product in a backward pass.
+        algorithm: |
+          1. `ans[0] = 1`; for `i` in 1..n-1: `ans[i] = ans[i-1] * nums[i-1]`.
+          2. `right = 1`; for `i` from n-1 down to 0: `ans[i] *= right`; `right *= nums[i]`.
+        time: O(n)
+        space: O(1) extra (output array not counted)
+        code: |
+          def product_except_self(nums: list[int]) -> list[int]:
+              n = len(nums)
+              ans = [1] * n
+              for i in range(1, n):
+                  ans[i] = ans[i - 1] * nums[i - 1]
+              right = 1
+              for i in range(n - 1, -1, -1):
+                  ans[i] *= right
+                  right *= nums[i]
+              return ans
+        follow_ups:
+          - How does the answer change if the array contains one zero? Two zeros?
+
+  - title: Strings
+    difficulty: Easy
+    overview: >
+      Strings are character arrays with extra traps: immutability, character sets and costly
+      concatenation in loops.
+    explanation: |
+      In Java and Python strings are **immutable**: `s += c` in a loop creates a new string each time
+      (O(n²) total). Use `StringBuilder` or `''.join(parts)`.
+
+      Patterns: frequency counting (26-length array or hash map), two pointers from both ends
+      (palindromes), expand-around-centre, sliding window for substrings, and sorting characters for
+      anagram keys.
+    concepts:
+      - Immutability and StringBuilder / join
+      - Frequency arrays for fixed alphabets
+      - Two pointers for palindromes
+      - Expand around centre
+      - Ask about Unicode vs ASCII and case sensitivity
+    problems:
+      - title: Valid Anagram
+        difficulty: Easy
+        statement: |
+          Return true if `t` is an anagram of `s` (same characters with the same counts).
+          Example: `s = "anagram", t = "nagaram"` → true.
+        brute: |
+          Sort both strings and compare. O(n log n) time.
+        optimized: |
+          Count characters of `s` up and `t` down in one frequency table; all counts must end at zero.
+        algorithm: |
+          1. If lengths differ, return false.
+          2. For each index, `count[s[i]] += 1`, `count[t[i]] -= 1`.
+          3. Return true if every count is 0.
+        time: O(n)
+        space: O(1) for a fixed alphabet (26), O(k) for k distinct characters
+        code: |
+          from collections import Counter
+
+          def is_anagram(s: str, t: str) -> bool:
+              if len(s) != len(t):
+                  return False
+              count = [0] * 26
+              for a, b in zip(s, t):
+                  count[ord(a) - 97] += 1
+                  count[ord(b) - 97] -= 1
+              return all(c == 0 for c in count)
+              # For Unicode input: return Counter(s) == Counter(t)
+        follow_ups:
+          - What if the input contains Unicode characters?
+          - How would you group a list of words into anagram groups?
+      - title: Longest Palindromic Substring
+        difficulty: Medium
+        statement: |
+          Return the longest substring of `s` that reads the same forwards and backwards.
+          Example: `"babad"` → `"bab"` (or `"aba"`).
+        brute: |
+          Check every substring for being a palindrome. O(n²) substrings × O(n) check = O(n³).
+        optimized: |
+          Every palindrome has a centre: a character (odd length) or a gap between two characters (even
+          length). Expand outward from each of the 2n-1 centres while the ends match.
+        algorithm: |
+          1. For each `i`, expand around `(i, i)` and `(i, i+1)`.
+          2. Expansion: while `l >= 0`, `r < n` and `s[l] == s[r]`: `l -= 1; r += 1`.
+          3. Track the longest `(l+1, r)` window found.
+        time: O(n²)
+        space: O(1)
+        code: |
+          def longest_palindrome(s: str) -> str:
+              start, end = 0, 0
+              def expand(l: int, r: int) -> tuple[int, int]:
+                  while l >= 0 and r < len(s) and s[l] == s[r]:
+                      l, r = l - 1, r + 1
+                  return l + 1, r          # slice bounds of the palindrome
+              for i in range(len(s)):
+                  for l, r in (expand(i, i), expand(i, i + 1)):
+                      if r - l > end - start:
+                          start, end = l, r
+              return s[start:end]
+        follow_ups:
+          - How does dynamic programming solve this, and what does it cost in space?
+          - What is Manacher's algorithm and its complexity?
+
+  - title: Hashing
+    difficulty: Easy
+    overview: >
+      Hash maps and sets give average O(1) insert and lookup, turning many O(n²) searches into O(n).
+    explanation: |
+      A hash table maps a key through a hash function to a bucket. Collisions are handled by
+      **chaining** (a list per bucket; Java 8 converts long chains to trees) or **open addressing**
+      (probe the next slot). When the load factor passes a threshold (0.75 in Java's `HashMap`) the
+      table resizes and rehashes.
+
+      Typical uses: "have I seen this before?" (set), complement lookups (Two Sum), counting
+      (frequency maps), grouping by a computed key (anagrams), and caching.
+    concepts:
+      - Average O(1), worst case O(n) with bad hashing
+      - Chaining vs open addressing
+      - Load factor and rehashing
+      - Keys must be immutable / have stable hashCode
+      - Trade memory for time
+    problems:
+      - title: Two Sum
+        difficulty: Easy
+        statement: |
+          Given `nums` and `target`, return indices of the two numbers that add up to `target`. Exactly
+          one solution exists; don't use the same element twice.
+          Example: `[2,7,11,15], 9` → `[0,1]`.
+        brute: |
+          Check every pair. O(n²) time, O(1) space.
+        optimized: |
+          While scanning, store each value's index in a hash map. For each `x`, check whether
+          `target - x` was already seen.
+        algorithm: |
+          1. `seen = {}`.
+          2. For `i, x` in `nums`: if `target - x` in `seen`, return `[seen[target - x], i]`.
+          3. Else `seen[x] = i`.
+        time: O(n)
+        space: O(n)
+        code: |
+          def two_sum(nums: list[int], target: int) -> list[int]:
+              seen: dict[int, int] = {}
+              for i, x in enumerate(nums):
+                  if target - x in seen:
+                      return [seen[target - x], i]
+                  seen[x] = i
+              return []
+        follow_ups:
+          - How would you solve it if the array were sorted and you needed O(1) space?
+          - Return all unique pairs instead of one.
+      - title: Group Anagrams
+        difficulty: Medium
+        statement: |
+          Group strings that are anagrams of each other.
+          Example: `["eat","tea","tan","ate","nat","bat"]` → `[["eat","tea","ate"],["tan","nat"],["bat"]]`.
+        brute: |
+          Compare every pair of strings with an anagram check and union them. O(n² · k).
+        optimized: |
+          Anagrams share a canonical key: the sorted string, or a 26-count tuple. Group by that key in a
+          hash map.
+        algorithm: |
+          1. For each word, compute `key = tuple of 26 letter counts` (or `''.join(sorted(word))`).
+          2. Append the word to `groups[key]`.
+          3. Return the map's values.
+        time: O(n · k) with count keys (O(n · k log k) with sorted keys)
+        space: O(n · k)
+        code: |
+          from collections import defaultdict
+
+          def group_anagrams(words: list[str]) -> list[list[str]]:
+              groups: dict[tuple, list[str]] = defaultdict(list)
+              for w in words:
+                  counts = [0] * 26
+                  for ch in w:
+                      counts[ord(ch) - 97] += 1
+                  groups[tuple(counts)].append(w)
+              return list(groups.values())
+        follow_ups:
+          - Why must the key be a tuple and not a list in Python?
+      - title: Longest Consecutive Sequence
+        difficulty: Medium
+        statement: |
+          Return the length of the longest run of consecutive integers in an unsorted array, in O(n).
+          Example: `[100,4,200,1,3,2]` → `4` (`1,2,3,4`).
+        brute: |
+          Sort and count runs. O(n log n).
+        optimized: |
+          Put all numbers in a set. Only start counting from numbers that begin a run (`x - 1` not in the
+          set), then walk forward. Each number is visited at most twice.
+        algorithm: |
+          1. `s = set(nums)`.
+          2. For each `x` in `s` where `x - 1` not in `s`: count `x, x+1, ...` while present.
+          3. Track the maximum length.
+        time: O(n)
+        space: O(n)
+        code: |
+          def longest_consecutive(nums: list[int]) -> int:
+              s, best = set(nums), 0
+              for x in s:
+                  if x - 1 not in s:
+                      y = x
+                      while y + 1 in s:
+                          y += 1
+                      best = max(best, y - x + 1)
+              return best
+        follow_ups:
+          - Why is this O(n) even though there is a nested while loop?
+
+  - title: Two Pointers
+    difficulty: Medium
+    overview: >
+      Two indices move through the data (towards each other or in the same direction) to avoid nested
+      loops, usually on sorted input.
+    explanation: |
+      **Opposite ends**: start at both ends of a sorted array and move the pointer that can improve the
+      answer (pair sums, container with most water, palindromes).
+
+      **Same direction (fast/slow)**: one pointer reads, one writes (remove duplicates in place, move
+      zeroes), or fast/slow on linked lists (cycle detection, middle node).
+
+      The key is a proof that moving a pointer never skips the optimal answer.
+    concepts:
+      - Opposite-direction pointers on sorted data
+      - Read/write pointers for in-place compaction
+      - Fast and slow pointers
+      - Sort first when order doesn't matter
+      - Justify why moving a pointer is safe
+    problems:
+      - title: Container With Most Water
+        difficulty: Medium
+        statement: |
+          `height[i]` is the height of a vertical line at `x = i`. Choose two lines that, with the x-axis,
+          hold the most water. Return the maximum area.
+          Example: `[1,8,6,2,5,4,8,3,7]` → `49`.
+        brute: |
+          Compute `min(h[i], h[j]) * (j - i)` for every pair. O(n²).
+        optimized: |
+          Start with the widest container. The area is limited by the shorter line; moving the taller line
+          inward can only shrink width without raising the limit, so always move the shorter one.
+        algorithm: |
+          1. `l = 0, r = n - 1, best = 0`.
+          2. While `l < r`: `best = max(best, min(h[l], h[r]) * (r - l))`.
+          3. Move the pointer at the shorter line inward.
+        time: O(n)
+        space: O(1)
+        code: |
+          def max_area(h: list[int]) -> int:
+              l, r, best = 0, len(h) - 1, 0
+              while l < r:
+                  best = max(best, min(h[l], h[r]) * (r - l))
+                  if h[l] < h[r]:
+                      l += 1
+                  else:
+                      r -= 1
+              return best
+        follow_ups:
+          - Why is it safe to discard the shorter line?
+          - How does Trapping Rain Water differ from this problem?
+      - title: 3Sum
+        difficulty: Medium
+        statement: |
+          Return all unique triplets `[a, b, c]` in `nums` with `a + b + c = 0`.
+          Example: `[-1,0,1,2,-1,-4]` → `[[-1,-1,2],[-1,0,1]]`.
+        brute: |
+          Three nested loops with a set to remove duplicates. O(n³).
+        optimized: |
+          Sort. Fix each `nums[i]` and find pairs summing to `-nums[i]` in the rest with two pointers.
+          Skip equal neighbours to avoid duplicate triplets.
+        algorithm: |
+          1. Sort `nums`.
+          2. For each `i` (skip if `nums[i] == nums[i-1]`; stop if `nums[i] > 0`):
+             `l = i + 1, r = n - 1`.
+          3. If the sum < 0 move `l` right, > 0 move `r` left, = 0 record, then move both and skip
+             duplicates.
+        time: O(n²)
+        space: O(1) extra besides sorting and output
+        code: |
+          def three_sum(nums: list[int]) -> list[list[int]]:
+              nums.sort()
+              res = []
+              for i in range(len(nums) - 2):
+                  if nums[i] > 0:
+                      break
+                  if i and nums[i] == nums[i - 1]:
+                      continue
+                  l, r = i + 1, len(nums) - 1
+                  while l < r:
+                      s = nums[i] + nums[l] + nums[r]
+                      if s < 0:
+                          l += 1
+                      elif s > 0:
+                          r -= 1
+                      else:
+                          res.append([nums[i], nums[l], nums[r]])
+                          l, r = l + 1, r - 1
+                          while l < r and nums[l] == nums[l - 1]:
+                              l += 1
+              return res
+        follow_ups:
+          - Generalise to kSum.
+          - Can you solve it without sorting? What is the trade-off?
+
+  - title: Sliding Window
+    difficulty: Medium
+    overview: >
+      Maintain a window over a contiguous range and slide it, updating state incrementally instead of
+      recomputing every subarray.
+    explanation: |
+      **Fixed-size window**: add the entering element, remove the leaving one (max sum of k elements).
+
+      **Variable-size window**: expand `right` each step; while the window breaks a condition, shrink
+      from `left`. Works when the condition is **monotonic**: growing a valid window can only make it
+      "more" (sum grows with positive numbers, distinct-count grows).
+
+      State is usually a running sum, a hash map of counts, or a deque.
+    concepts:
+      - Fixed vs variable window
+      - Expand right, shrink left
+      - Needs a monotonic condition (e.g. positive numbers)
+      - Hash map of counts as window state
+      - Each element enters and leaves once, so O(n)
+    problems:
+      - title: Longest Substring Without Repeating Characters
+        difficulty: Medium
+        statement: |
+          Return the length of the longest substring with all distinct characters.
+          Example: `"abcabcbb"` → `3` (`"abc"`).
+        brute: |
+          Check every substring for uniqueness with a set. O(n³), or O(n²) with incremental sets.
+        optimized: |
+          Slide a window; store each character's last index. When a repeat appears inside the window,
+          jump `left` past its previous occurrence.
+        algorithm: |
+          1. `last = {}`, `left = 0`, `best = 0`.
+          2. For `right, ch`: if `ch` in `last` and `last[ch] >= left`, set `left = last[ch] + 1`.
+          3. `last[ch] = right`; `best = max(best, right - left + 1)`.
+        time: O(n)
+        space: O(min(n, alphabet))
+        code: |
+          def length_of_longest_substring(s: str) -> int:
+              last: dict[str, int] = {}
+              left = best = 0
+              for right, ch in enumerate(s):
+                  if last.get(ch, -1) >= left:
+                      left = last[ch] + 1
+                  last[ch] = right
+                  best = max(best, right - left + 1)
+              return best
+        follow_ups:
+          - Longest substring with at most k distinct characters?
+          - Return the substring itself, not just the length.
+      - title: Minimum Size Subarray Sum
+        difficulty: Medium
+        statement: |
+          Given positive integers `nums` and `target`, return the length of the shortest contiguous
+          subarray with sum ≥ `target`, or 0.
+          Example: `target = 7, [2,3,1,2,4,3]` → `2` (`[4,3]`).
+        brute: |
+          For each start, extend until the sum reaches target. O(n²).
+        optimized: |
+          Because all numbers are positive, adding elements only increases the sum. Expand right; while
+          the sum ≥ target, record the length and shrink from the left.
+        algorithm: |
+          1. `left = 0, total = 0, best = ∞`.
+          2. For each `right`: `total += nums[right]`.
+          3. While `total >= target`: `best = min(best, right - left + 1)`; `total -= nums[left]`; `left += 1`.
+          4. Return `0` if `best` is ∞, else `best`.
+        time: O(n)
+        space: O(1)
+        code: |
+          def min_subarray_len(target: int, nums: list[int]) -> int:
+              left = total = 0
+              best = float("inf")
+              for right, x in enumerate(nums):
+                  total += x
+                  while total >= target:
+                      best = min(best, right - left + 1)
+                      total -= nums[left]
+                      left += 1
+              return 0 if best == float("inf") else best
+        follow_ups:
+          - Why does this fail with negative numbers, and what works instead?
+          - Give an O(n log n) prefix-sum + binary search solution.
+
+  - title: Searching
+    difficulty: Medium
+    overview: >
+      Binary search halves a sorted (or monotonic) search space each step, giving O(log n).
+    explanation: |
+      Binary search works on anything with a **monotonic predicate**: sorted arrays, "first index where
+      condition becomes true", or the **answer space** (minimum capacity to ship packages in D days).
+
+      Pitfalls: off-by-one errors and infinite loops. Pick one template and stick with it, for example
+      `lo, hi = 0, n` with `while lo < hi`, and compute `mid = lo + (hi - lo) // 2` to avoid overflow
+      in fixed-width languages.
+    concepts:
+      - Requires sorted data or a monotonic predicate
+      - Lower bound / upper bound templates
+      - Binary search on the answer
+      - Rotated arrays have one sorted half
+      - mid = lo + (hi - lo) / 2 avoids overflow
+    problems:
+      - title: First and Last Position of Element in Sorted Array
+        difficulty: Medium
+        statement: |
+          Given a sorted array and a target, return `[first, last]` indices of the target, or `[-1, -1]`,
+          in O(log n).
+          Example: `[5,7,7,8,8,10], 8` → `[3,4]`.
+        brute: |
+          Linear scan for first and last occurrence. O(n).
+        optimized: |
+          Run a lower-bound binary search twice: first index with value ≥ target, and first index with
+          value ≥ target + 1 (minus one gives the last occurrence).
+        algorithm: |
+          1. `lower_bound(x)`: `lo = 0, hi = n`; while `lo < hi`: `mid`; if `a[mid] < x` then `lo = mid + 1`
+             else `hi = mid`. Return `lo`.
+          2. `first = lower_bound(target)`; if out of range or `a[first] != target` return `[-1,-1]`.
+          3. `last = lower_bound(target + 1) - 1`.
+        time: O(log n)
+        space: O(1)
+        code: |
+          def search_range(a: list[int], target: int) -> list[int]:
+              def lower_bound(x: int) -> int:
+                  lo, hi = 0, len(a)
+                  while lo < hi:
+                      mid = (lo + hi) // 2
+                      if a[mid] < x:
+                          lo = mid + 1
+                      else:
+                          hi = mid
+                  return lo
+              first = lower_bound(target)
+              if first == len(a) or a[first] != target:
+                  return [-1, -1]
+              return [first, lower_bound(target + 1) - 1]
+        follow_ups:
+          - How would you count occurrences of the target in O(log n)?
+      - title: Search in Rotated Sorted Array
+        difficulty: Medium
+        statement: |
+          A sorted array of distinct values was rotated at an unknown pivot. Find the index of `target`
+          in O(log n), or return -1.
+          Example: `[4,5,6,7,0,1,2], 0` → `4`.
+        brute: |
+          Linear scan. O(n).
+        optimized: |
+          At every step at least one half (`lo..mid` or `mid..hi`) is sorted. Check whether the target lies
+          inside the sorted half; if yes search there, otherwise search the other half.
+        algorithm: |
+          1. While `lo <= hi`: `mid`; if `a[mid] == target` return `mid`.
+          2. If `a[lo] <= a[mid]` (left half sorted): if `a[lo] <= target < a[mid]` go left, else right.
+          3. Else (right half sorted): if `a[mid] < target <= a[hi]` go right, else left.
+        time: O(log n)
+        space: O(1)
+        code: |
+          def search(a: list[int], target: int) -> int:
+              lo, hi = 0, len(a) - 1
+              while lo <= hi:
+                  mid = (lo + hi) // 2
+                  if a[mid] == target:
+                      return mid
+                  if a[lo] <= a[mid]:
+                      if a[lo] <= target < a[mid]:
+                          hi = mid - 1
+                      else:
+                          lo = mid + 1
+                  else:
+                      if a[mid] < target <= a[hi]:
+                          lo = mid + 1
+                      else:
+                          hi = mid - 1
+              return -1
+        follow_ups:
+          - What changes if the array can contain duplicates?
+          - Find the minimum element of a rotated sorted array.
+
+  - title: Sorting
+    difficulty: Medium
+    overview: >
+      Know how the main sorting algorithms work, their complexities and stability, and when sorting
+      first makes a problem easy.
+    explanation: |
+      | Algorithm | Best | Average | Worst | Space | Stable |
+      |---|---|---|---|---|---|
+      | Bubble / Insertion | O(n) | O(n²) | O(n²) | O(1) | Yes |
+      | Selection | O(n²) | O(n²) | O(n²) | O(1) | No |
+      | Merge sort | O(n log n) | O(n log n) | O(n log n) | O(n) | Yes |
+      | Quick sort | O(n log n) | O(n log n) | O(n²) | O(log n) | No |
+      | Heap sort | O(n log n) | O(n log n) | O(n log n) | O(1) | No |
+      | Counting sort | O(n + k) | O(n + k) | O(n + k) | O(k) | Yes |
+
+      Python's `sorted` uses **Timsort** (merge + insertion, stable). Java sorts primitives with
+      dual-pivot quicksort and objects with Timsort. Comparison sorts can't beat O(n log n).
+    concepts:
+      - Stability preserves the order of equal keys
+      - Quicksort worst case on bad pivots; randomise
+      - Merge sort for linked lists and external sorting
+      - Non-comparison sorts (counting, radix) for bounded keys
+      - Sorting often enables two pointers or greedy steps
+    questions:
+      - q: Compare quick sort and merge sort. When would you use each?
+        difficulty: Medium
+        answer: |
+          Both average O(n log n). **Quick sort** sorts in place (O(log n) stack), has excellent cache
+          behaviour and small constants, but degrades to O(n²) with bad pivots and isn't stable.
+          **Merge sort** guarantees O(n log n) and is stable but needs O(n) extra memory for arrays.
+          Use merge sort for linked lists, external sorting (data larger than memory) and when stability
+          matters; quick sort (randomised or introsort) for in-memory arrays.
+        follow_ups:
+          - How does randomised pivot selection avoid the worst case?
+          - Why is merge sort a good fit for linked lists?
+    problems:
+      - title: Merge Intervals
+        difficulty: Medium
+        statement: |
+          Merge all overlapping intervals.
+          Example: `[[1,3],[2,6],[8,10],[15,18]]` → `[[1,6],[8,10],[15,18]]`.
+        brute: |
+          Repeatedly scan all pairs and merge any overlap until nothing changes. O(n²) or worse.
+        optimized: |
+          Sort by start. Then overlapping intervals are adjacent: either extend the last merged interval
+          or start a new one.
+        algorithm: |
+          1. Sort intervals by start.
+          2. For each interval: if `merged` is empty or `merged[-1].end < start`, append it.
+          3. Else `merged[-1].end = max(merged[-1].end, end)`.
+        time: O(n log n)
+        space: O(n) for the output
+        code: |
+          def merge(intervals: list[list[int]]) -> list[list[int]]:
+              intervals.sort(key=lambda x: x[0])
+              merged: list[list[int]] = []
+              for start, end in intervals:
+                  if not merged or merged[-1][1] < start:
+                      merged.append([start, end])
+                  else:
+                      merged[-1][1] = max(merged[-1][1], end)
+              return merged
+        follow_ups:
+          - Insert a new interval into an already sorted, non-overlapping list.
+          - Find the minimum number of meeting rooms required.
+      - title: Sort Colors (Dutch National Flag)
+        difficulty: Medium
+        statement: |
+          Sort an array containing only 0s, 1s and 2s in place, in one pass.
+          Example: `[2,0,2,1,1,0]` → `[0,0,1,1,2,2]`.
+        brute: |
+          Count each value, then overwrite the array. Two passes, O(n).
+        optimized: |
+          Keep three regions with pointers `low` (next 0 slot), `mid` (current), `high` (next 2 slot).
+          Swap 0s to the front and 2s to the back in a single pass.
+        algorithm: |
+          1. `low = mid = 0, high = n - 1`.
+          2. While `mid <= high`: if `a[mid] == 0` swap with `low`, `low++`, `mid++`; if 1, `mid++`;
+             if 2 swap with `high`, `high--` (don't advance `mid`, the swapped value is unchecked).
+        time: O(n)
+        space: O(1)
+        code: |
+          def sort_colors(a: list[int]) -> None:
+              low = mid = 0
+              high = len(a) - 1
+              while mid <= high:
+                  if a[mid] == 0:
+                      a[low], a[mid] = a[mid], a[low]
+                      low += 1
+                      mid += 1
+                  elif a[mid] == 1:
+                      mid += 1
+                  else:
+                      a[mid], a[high] = a[high], a[mid]
+                      high -= 1
+        follow_ups:
+          - Why don't we increment mid after swapping with high?
+
+  - title: Linked Lists
+    difficulty: Easy
+    overview: >
+      Nodes connected by pointers: O(1) insertion and deletion at a known node, O(n) access by index.
+    explanation: |
+      Singly linked lists store `val` and `next`; doubly linked lists add `prev` (used in LRU caches).
+      Unlike arrays they don't need contiguous memory or resizing, but they lose O(1) indexing and cache
+      locality.
+
+      Techniques: a **dummy head** to avoid special cases, **fast and slow pointers** (middle, cycle,
+      nth from end), and **in-place reversal**. Draw the pointers before coding.
+    concepts:
+      - Dummy head node simplifies edge cases
+      - Fast/slow pointers
+      - Iterative reversal with prev/curr/next
+      - Doubly linked list + hash map = LRU cache
+      - Arrays vs linked lists trade-offs
+    problems:
+      - title: Reverse a Linked List
+        difficulty: Easy
+        statement: |
+          Reverse a singly linked list and return the new head.
+          Example: `1 → 2 → 3 → None` → `3 → 2 → 1 → None`.
+        brute: |
+          Copy values into an array, then rebuild or rewrite the list in reverse. O(n) time, O(n) space.
+        optimized: |
+          Walk the list once, pointing each node's `next` back to the previous node.
+        algorithm: |
+          1. `prev = None, curr = head`.
+          2. While `curr`: `nxt = curr.next`; `curr.next = prev`; `prev = curr`; `curr = nxt`.
+          3. Return `prev`.
+        time: O(n)
+        space: O(1) (the recursive version uses O(n) stack)
+        code: |
+          class ListNode:
+              def __init__(self, val=0, next=None):
+                  self.val, self.next = val, next
+
+          def reverse_list(head: ListNode | None) -> ListNode | None:
+              prev, curr = None, head
+              while curr:
+                  curr.next, prev, curr = prev, curr, curr.next
+              return prev
+        follow_ups:
+          - Reverse only the nodes between positions m and n.
+          - Reverse nodes in groups of k.
+      - title: Linked List Cycle (Floyd's Algorithm)
+        difficulty: Easy
+        statement: |
+          Determine whether a linked list has a cycle. Then return the node where the cycle begins.
+        brute: |
+          Store visited nodes in a set; the first repeated node is the cycle start. O(n) space.
+        optimized: |
+          Move `slow` one step and `fast` two steps. They meet inside the cycle if one exists. Then move
+          one pointer to the head and advance both one step at a time: they meet at the cycle start.
+        algorithm: |
+          1. `slow = fast = head`; loop while `fast and fast.next`: advance; if `slow is fast` break.
+          2. If no meeting, return None.
+          3. `slow = head`; while `slow is not fast`: advance both by one. Return `slow`.
+        time: O(n)
+        space: O(1)
+        code: |
+          def detect_cycle(head):
+              slow = fast = head
+              while fast and fast.next:
+                  slow, fast = slow.next, fast.next.next
+                  if slow is fast:
+                      slow = head
+                      while slow is not fast:
+                          slow, fast = slow.next, fast.next
+                      return slow
+              return None
+        follow_ups:
+          - Prove why resetting one pointer to the head finds the cycle start.
+          - How do you find the length of the cycle?
+      - title: Merge Two Sorted Lists
+        difficulty: Easy
+        statement: |
+          Merge two sorted linked lists into one sorted list by splicing nodes.
+          Example: `1→2→4`, `1→3→4` → `1→1→2→3→4→4`.
+        brute: |
+          Collect all values, sort, build a new list. O((m+n) log(m+n)).
+        optimized: |
+          Use a dummy head and repeatedly attach the smaller front node.
+        algorithm: |
+          1. `dummy = tail = ListNode()`.
+          2. While both lists remain: attach the smaller node to `tail`, advance that list and `tail`.
+          3. Attach whichever list remains. Return `dummy.next`.
+        time: O(m + n)
+        space: O(1)
+        code: |
+          def merge_two_lists(a, b):
+              dummy = tail = ListNode()
+              while a and b:
+                  if a.val <= b.val:
+                      tail.next, a = a, a.next
+                  else:
+                      tail.next, b = b, b.next
+                  tail = tail.next
+              tail.next = a or b
+              return dummy.next
+        follow_ups:
+          - Merge k sorted lists efficiently.
+
+  - title: Stack
+    difficulty: Easy
+    overview: >
+      Last-in, first-out. Stacks track "what's still open" (brackets, function calls) and power the
+      monotonic-stack pattern for next-greater-element problems.
+    explanation: |
+      Operations `push`, `pop`, `peek` are O(1). Used for undo, expression evaluation, backtracking
+      and DFS without recursion.
+
+      **Monotonic stack**: keep indices whose values are increasing (or decreasing). When a new element
+      breaks the order, pop and resolve the popped elements: the new element is their next greater (or
+      smaller) element. Each index is pushed and popped once, so it's O(n).
+    concepts:
+      - LIFO, O(1) push/pop
+      - Matching pairs (parentheses, tags)
+      - Monotonic stack for next greater / smaller
+      - Call stack and recursion depth
+      - Min stack with auxiliary stack
+    problems:
+      - title: Valid Parentheses
+        difficulty: Easy
+        statement: |
+          Given a string of `()[]{}`, return true if every bracket is closed by the same type in the
+          correct order.
+          Example: `"([]{})"` → true, `"(]"` → false.
+        brute: |
+          Repeatedly delete adjacent pairs `()`, `[]`, `{}` until no change; valid if empty. O(n²).
+        optimized: |
+          Push opening brackets; on a closing bracket the top of the stack must be its partner.
+        algorithm: |
+          1. For each char: if opening, push.
+          2. If closing: if stack empty or top isn't the matching opener, return false; else pop.
+          3. Return true if the stack is empty.
+        time: O(n)
+        space: O(n)
+        code: |
+          def is_valid(s: str) -> bool:
+              pairs = {")": "(", "]": "[", "}": "{"}
+              stack = []
+              for ch in s:
+                  if ch in pairs:
+                      if not stack or stack.pop() != pairs[ch]:
+                          return False
+                  else:
+                      stack.append(ch)
+              return not stack
+        follow_ups:
+          - Find the length of the longest valid parentheses substring.
+          - Minimum insertions to make the string valid?
+      - title: Next Greater Element
+        difficulty: Medium
+        statement: |
+          For each element, find the next element to its right that is greater; use -1 if none.
+          Example: `[2,1,2,4,3]` → `[4,2,4,-1,-1]`.
+        brute: |
+          For each element scan to the right. O(n²).
+        optimized: |
+          Keep a stack of indices still waiting for a greater element (values decreasing from bottom to
+          top). Each new value resolves every smaller value on top.
+        algorithm: |
+          1. `ans = [-1] * n`, `stack = []`.
+          2. For `i, x`: while stack and `a[stack[-1]] < x`: `ans[stack.pop()] = x`.
+          3. Push `i`.
+        time: O(n)
+        space: O(n)
+        code: |
+          def next_greater(a: list[int]) -> list[int]:
+              ans, stack = [-1] * len(a), []
+              for i, x in enumerate(a):
+                  while stack and a[stack[-1]] < x:
+                      ans[stack.pop()] = x
+                  stack.append(i)
+              return ans
+        follow_ups:
+          - How would you handle a circular array?
+          - Solve Daily Temperatures and Largest Rectangle in Histogram with the same idea.
+      - title: Min Stack
+        difficulty: Medium
+        statement: |
+          Design a stack supporting `push`, `pop`, `top` and `get_min`, all in O(1).
+        brute: |
+          Scan the stack for the minimum on every `get_min`. O(n).
+        optimized: |
+          Store each element together with the minimum at the time it was pushed.
+        algorithm: |
+          1. `push(x)`: append `(x, min(x, current_min))`.
+          2. `pop()`: pop the pair.
+          3. `get_min()`: return the second value of the top pair.
+        time: O(1) per operation
+        space: O(n)
+        code: |
+          class MinStack:
+              def __init__(self):
+                  self.s: list[tuple[int, int]] = []
+              def push(self, x: int) -> None:
+                  self.s.append((x, min(x, self.s[-1][1]) if self.s else x))
+              def pop(self) -> None:
+                  self.s.pop()
+              def top(self) -> int:
+                  return self.s[-1][0]
+              def get_min(self) -> int:
+                  return self.s[-1][1]
+        follow_ups:
+          - Can you do it with O(1) extra space using an encoding trick?
+
+  - title: Queue
+    difficulty: Easy
+    overview: >
+      First-in, first-out. Queues drive BFS, scheduling and buffering; deques add O(1) operations at
+      both ends.
+    explanation: |
+      Implementations: circular array or linked list. In Python use `collections.deque` (a list's
+      `pop(0)` is O(n)); in Java `ArrayDeque`.
+
+      Variants: **deque** (double-ended), **priority queue** (heap; highest priority first), **circular
+      queue** (fixed buffer), **blocking queue** (producer-consumer).
+
+      **Monotonic deque**: keeps candidates in decreasing order to answer sliding-window maximum in O(n).
+    concepts:
+      - FIFO, O(1) enqueue/dequeue
+      - Circular buffer implementation
+      - Deque and monotonic deque
+      - Priority queue is a heap, not FIFO
+      - BFS uses a queue
+    problems:
+      - title: Implement Queue using Stacks
+        difficulty: Easy
+        statement: |
+          Implement a FIFO queue (`push`, `pop`, `peek`, `empty`) using only two stacks.
+        brute: |
+          On every push, move everything to the other stack, push, and move back. O(n) per push.
+        optimized: |
+          Push into `inbox`. To pop or peek, if `outbox` is empty, move all of `inbox` into it (reversing
+          order). Each element moves at most once, so operations are amortised O(1).
+        algorithm: |
+          1. `push(x)`: `inbox.append(x)`.
+          2. `peek()`/`pop()`: if `outbox` empty, pop everything from `inbox` into `outbox`; then
+             use `outbox[-1]`.
+          3. `empty()`: both stacks empty.
+        time: Amortised O(1) per operation
+        space: O(n)
+        code: |
+          class MyQueue:
+              def __init__(self):
+                  self.inbox: list[int] = []
+                  self.outbox: list[int] = []
+              def push(self, x: int) -> None:
+                  self.inbox.append(x)
+              def _shift(self) -> None:
+                  if not self.outbox:
+                      while self.inbox:
+                          self.outbox.append(self.inbox.pop())
+              def pop(self) -> int:
+                  self._shift()
+                  return self.outbox.pop()
+              def peek(self) -> int:
+                  self._shift()
+                  return self.outbox[-1]
+              def empty(self) -> bool:
+                  return not self.inbox and not self.outbox
+        follow_ups:
+          - Explain amortised analysis for this design.
+          - Implement a stack using queues.
+      - title: Sliding Window Maximum
+        difficulty: Hard
+        statement: |
+          Return the maximum of every window of size `k` as it slides across `nums`.
+          Example: `[1,3,-1,-3,5,3,6,7], k = 3` → `[3,3,5,5,6,7]`.
+        brute: |
+          Compute the max of each window. O(n · k).
+        optimized: |
+          Keep a deque of indices with decreasing values. The front is the current maximum. Remove indices
+          that leave the window from the front and smaller values from the back before adding a new one.
+        algorithm: |
+          1. For each `i`: pop from the front if `dq[0] <= i - k`.
+          2. Pop from the back while `nums[dq[-1]] <= nums[i]`; append `i`.
+          3. If `i >= k - 1`, record `nums[dq[0]]`.
+        time: O(n)
+        space: O(k)
+        code: |
+          from collections import deque
+
+          def max_sliding_window(nums: list[int], k: int) -> list[int]:
+              dq: deque[int] = deque()
+              out = []
+              for i, x in enumerate(nums):
+                  if dq and dq[0] <= i - k:
+                      dq.popleft()
+                  while dq and nums[dq[-1]] <= x:
+                      dq.pop()
+                  dq.append(i)
+                  if i >= k - 1:
+                      out.append(nums[dq[0]])
+              return out
+        follow_ups:
+          - Could a heap solve this? What is its complexity?
+
+  - title: Recursion
+    difficulty: Medium
+    overview: >
+      A function that solves a problem by calling itself on smaller inputs until a base case. The
+      foundation of backtracking, divide and conquer, tree traversal and DP.
+    explanation: |
+      Every recursive function needs a **base case** and must make **progress** toward it. Each call
+      adds a stack frame, so depth matters: Python's default limit is about 1000.
+
+      **Backtracking** explores choices recursively and undoes each choice after exploring it
+      (choose → explore → un-choose). It generates subsets, permutations and combinations and solves
+      constraint problems (N-Queens, Sudoku).
+
+      Analyse recursion with the recursion tree or the Master Theorem:
+      `T(n) = aT(n/b) + f(n)`.
+    concepts:
+      - Base case and progress
+      - Call stack depth and stack overflow
+      - Backtracking - choose, explore, un-choose
+      - Recursion tree and Master Theorem
+      - Memoisation turns exponential recursion into DP
+    questions:
+      - q: What is the difference between recursion and iteration? When does recursion cause problems?
+        difficulty: Easy
+        answer: |
+          Both repeat work; recursion uses the call stack implicitly, iteration uses explicit loops and
+          state. Recursion is natural for trees, divide and conquer and backtracking. It can cause stack
+          overflow for deep inputs (a 10⁵-node linked list), has function-call overhead, and naive
+          recursion can repeat subproblems exponentially (Fibonacci) unless memoised. Tail recursion is
+          optimised in some languages but not in Python or Java.
+        follow_ups:
+          - Convert a recursive DFS into an iterative one.
+    problems:
+      - title: Subsets (Power Set)
+        difficulty: Medium
+        statement: |
+          Return all subsets of a list of distinct integers.
+          Example: `[1,2,3]` → `[[],[1],[2],[1,2],[3],[1,3],[2,3],[1,2,3]]` (any order).
+        brute: |
+          Iterate over all 2ⁿ bitmasks and build the subset for each. Also O(n · 2ⁿ), a valid alternative.
+        optimized: |
+          Backtracking: for each element decide to include it or not, recording the current path at every
+          node of the recursion.
+        algorithm: |
+          1. `backtrack(start, path)`: record a copy of `path`.
+          2. For `i` from `start` to n-1: append `nums[i]`, recurse with `i + 1`, pop.
+        time: O(n · 2ⁿ)
+        space: O(n) recursion depth (plus output)
+        code: |
+          def subsets(nums: list[int]) -> list[list[int]]:
+              res: list[list[int]] = []
+              path: list[int] = []
+              def backtrack(start: int) -> None:
+                  res.append(path[:])
+                  for i in range(start, len(nums)):
+                      path.append(nums[i])
+                      backtrack(i + 1)
+                      path.pop()
+              backtrack(0)
+              return res
+        follow_ups:
+          - Handle duplicate values in the input without duplicate subsets.
+          - Generate all permutations instead.
+      - title: Pow(x, n) - Fast Exponentiation
+        difficulty: Medium
+        statement: |
+          Compute `x` raised to integer `n` (which may be negative) in O(log n).
+          Example: `2.0, 10` → `1024.0`; `2.0, -2` → `0.25`.
+        brute: |
+          Multiply `x` by itself `n` times. O(n), too slow for n ≈ 2³¹.
+        optimized: |
+          `xⁿ = (x^(n/2))²` for even n and `x · xⁿ⁻¹` for odd n. Halving n each step gives O(log n).
+        algorithm: |
+          1. If `n < 0`: `x = 1/x`, `n = -n`.
+          2. `result = 1`; while `n`: if `n` is odd `result *= x`; `x *= x`; `n //= 2`.
+        time: O(log n)
+        space: O(1) iterative (O(log n) recursive)
+        code: |
+          def my_pow(x: float, n: int) -> float:
+              if n < 0:
+                  x, n = 1 / x, -n
+              result = 1.0
+              while n:
+                  if n & 1:
+                      result *= x
+                  x *= x
+                  n >>= 1
+              return result
+        follow_ups:
+          - How is this used in modular exponentiation for cryptography?
+
+  - title: Trees
+    difficulty: Medium
+    overview: >
+      Hierarchical structures where each node has children. Binary tree problems are almost always a
+      DFS (recursion) or BFS (queue).
+    explanation: |
+      **Traversals**: preorder (node, left, right), inorder (left, node, right), postorder (left, right,
+      node), and level order (BFS).
+
+      Most problems reduce to: "what do I need from my left and right subtrees, and how do I combine
+      it?" That is a postorder recursion returning a value (height, sum, is-balanced). Pass information
+      **down** with parameters (path sums) and **up** with return values.
+
+      Terms: height, depth, full / complete / perfect / balanced trees. A tree with n nodes has n-1 edges.
+    concepts:
+      - Preorder, inorder, postorder, level order
+      - Return values carry information upward
+      - BFS with a queue gives levels
+      - Height vs depth
+      - Recursion depth equals tree height
+    questions:
+      - q: What is the difference between a complete, full and perfect binary tree?
+        difficulty: Easy
+        answer: |
+          - **Full**: every node has 0 or 2 children.
+          - **Complete**: all levels full except possibly the last, which is filled from the left. Heaps
+            are complete trees, which is why they fit in arrays.
+          - **Perfect**: all internal nodes have 2 children and all leaves are on the same level
+            (2ʰ⁺¹ - 1 nodes).
+        follow_ups:
+          - Why can a complete binary tree be stored in an array without gaps?
+    problems:
+      - title: Binary Tree Level Order Traversal
+        difficulty: Medium
+        statement: |
+          Return node values level by level, left to right.
+          Example: `[3,9,20,null,null,15,7]` → `[[3],[9,20],[15,7]]`.
+        brute: |
+          Compute each node's depth with DFS, then bucket values by depth. Also O(n); BFS is the natural fit.
+        optimized: |
+          BFS with a queue, processing exactly `len(queue)` nodes per level.
+        algorithm: |
+          1. Queue starts with the root.
+          2. While queue: `size = len(queue)`; pop `size` nodes, collect values, push their children.
+          3. Append the level list.
+        time: O(n)
+        space: O(w), the maximum width
+        code: |
+          from collections import deque
+
+          def level_order(root) -> list[list[int]]:
+              if not root:
+                  return []
+              res, q = [], deque([root])
+              while q:
+                  level = []
+                  for _ in range(len(q)):
+                      node = q.popleft()
+                      level.append(node.val)
+                      if node.left:
+                          q.append(node.left)
+                      if node.right:
+                          q.append(node.right)
+                  res.append(level)
+              return res
+        follow_ups:
+          - Return a zigzag level order.
+          - Return the right side view of the tree.
+      - title: Diameter of Binary Tree
+        difficulty: Easy
+        statement: |
+          Return the length (in edges) of the longest path between any two nodes. The path may not pass
+          through the root.
+        brute: |
+          For every node, compute left and right heights separately. O(n²) on skewed trees.
+        optimized: |
+          One postorder DFS returns each node's height and updates a global best with
+          `left_height + right_height`.
+        algorithm: |
+          1. `height(node)`: if None return 0.
+          2. `l = height(left)`, `r = height(right)`; `best = max(best, l + r)`.
+          3. Return `1 + max(l, r)`.
+        time: O(n)
+        space: O(h)
+        code: |
+          def diameter(root) -> int:
+              best = 0
+              def height(node) -> int:
+                  nonlocal best
+                  if not node:
+                      return 0
+                  l, r = height(node.left), height(node.right)
+                  best = max(best, l + r)
+                  return 1 + max(l, r)
+              height(root)
+              return best
+        follow_ups:
+          - Find the maximum path sum (node values can be negative).
+      - title: Lowest Common Ancestor of a Binary Tree
+        difficulty: Medium
+        statement: |
+          Given two nodes `p` and `q` in a binary tree, return their lowest common ancestor (a node can be
+          its own ancestor).
+        brute: |
+          Record the root-to-node paths for p and q, then find the last common node. O(n) time, O(n) space
+          and two traversals.
+        optimized: |
+          Recurse: if the current node is p or q, return it. If both subtrees return non-null, the current
+          node is the LCA; otherwise pass up whichever side found something.
+        algorithm: |
+          1. If node is None or node is p or q: return node.
+          2. `l = lca(left)`, `r = lca(right)`.
+          3. If both, return node; else return `l or r`.
+        time: O(n)
+        space: O(h)
+        code: |
+          def lowest_common_ancestor(root, p, q):
+              if root is None or root is p or root is q:
+                  return root
+              l = lowest_common_ancestor(root.left, p, q)
+              r = lowest_common_ancestor(root.right, p, q)
+              return root if l and r else (l or r)
+        follow_ups:
+          - How does the solution simplify for a binary search tree?
+          - What if p or q might not exist in the tree?
+
+  - title: Binary Search Trees
+    difficulty: Medium
+    overview: >
+      A binary tree where every node's left subtree holds smaller keys and the right subtree larger
+      keys, giving O(h) search, insert and delete.
+    explanation: |
+      **Inorder traversal of a BST yields sorted order**, which is the key to many problems.
+
+      Operations are O(h): O(log n) when balanced, O(n) when skewed (inserting sorted data). Self-balancing
+      trees (AVL, Red-Black) keep h = O(log n); Java's `TreeMap` and C++ `std::map` are red-black trees.
+
+      **Delete** has three cases: leaf (remove), one child (splice), two children (replace with inorder
+      successor, then delete the successor).
+    concepts:
+      - BST property must hold for whole subtrees, not just children
+      - Inorder traversal is sorted
+      - O(h) operations; balance matters
+      - AVL vs Red-Black trees
+      - Inorder successor and predecessor
+    questions:
+      - q: Why can a BST degrade to O(n), and how do balanced trees fix it?
+        difficulty: Medium
+        answer: |
+          Inserting already sorted keys into a plain BST makes every node a right child, so the tree is a
+          linked list and search is O(n). Self-balancing trees restore balance after inserts and deletes
+          with rotations: AVL keeps subtree heights within 1 (faster lookups, more rotations); Red-Black
+          trees use colour rules guaranteeing height ≤ 2 log(n+1) (fewer rotations, preferred for frequent
+          writes).
+        follow_ups:
+          - When would you use a hash map instead of a balanced BST?
+    problems:
+      - title: Validate Binary Search Tree
+        difficulty: Medium
+        statement: |
+          Determine whether a binary tree is a valid BST (strictly smaller on the left, strictly larger on
+          the right, for every subtree).
+        brute: |
+          For each node, check the max of its left subtree and min of its right subtree. O(n²).
+          Checking only immediate children is wrong.
+        optimized: |
+          Pass down the allowed range `(low, high)`. Each node must be inside it; the left child gets
+          `(low, node.val)`, the right child `(node.val, high)`.
+        algorithm: |
+          1. `valid(node, low, high)`: None is valid.
+          2. If not `low < node.val < high`, return false.
+          3. Return `valid(left, low, val) and valid(right, val, high)`.
+        time: O(n)
+        space: O(h)
+        code: |
+          def is_valid_bst(root, low=float("-inf"), high=float("inf")) -> bool:
+              if not root:
+                  return True
+              if not (low < root.val < high):
+                  return False
+              return (is_valid_bst(root.left, low, root.val)
+                      and is_valid_bst(root.right, root.val, high))
+        follow_ups:
+          - Solve it with an inorder traversal instead.
+          - Why does checking only parent-child pairs fail? Give a counterexample.
+      - title: Kth Smallest Element in a BST
+        difficulty: Medium
+        statement: |
+          Return the kth smallest value (1-indexed) in a BST.
+        brute: |
+          Collect all values by inorder traversal into a list and index it. O(n) time and space.
+        optimized: |
+          Iterative inorder traversal with a stack, stopping as soon as k nodes have been visited.
+        algorithm: |
+          1. `stack = []`, `node = root`.
+          2. Loop: push all left children; pop a node; decrement k; if k == 0 return its value; move to
+             its right child.
+        time: O(h + k)
+        space: O(h)
+        code: |
+          def kth_smallest(root, k: int) -> int:
+              stack, node = [], root
+              while True:
+                  while node:
+                      stack.append(node)
+                      node = node.left
+                  node = stack.pop()
+                  k -= 1
+                  if k == 0:
+                      return node.val
+                  node = node.right
+        follow_ups:
+          - If the BST is modified often and you query kth smallest often, how would you optimise?
+
+  - title: Graphs
+    difficulty: Hard
+    overview: >
+      Nodes connected by edges. Most interview graph problems are BFS, DFS, topological sort, or a
+      shortest-path algorithm on a grid or adjacency list.
+    explanation: |
+      **Representations**: adjacency list (O(V + E) space; default choice) or adjacency matrix
+      (O(V²); dense graphs, O(1) edge checks).
+
+      - **BFS**: shortest path in unweighted graphs, level-by-level.
+      - **DFS**: connectivity, cycle detection, path existence.
+      - **Topological sort** (Kahn's BFS on in-degrees, or DFS postorder): ordering with dependencies on
+        a DAG.
+      - **Dijkstra**: shortest paths with non-negative weights (heap, O((V+E) log V)).
+      - **Union-Find**: dynamic connectivity, Kruskal's MST.
+
+      Grids are graphs: each cell connects to its 4 neighbours.
+    concepts:
+      - Adjacency list vs matrix
+      - BFS for unweighted shortest path
+      - DFS with visited set
+      - Topological sort and cycle detection in DAGs
+      - Dijkstra, Bellman-Ford, Union-Find
+    questions:
+      - q: When would you use BFS vs DFS?
+        difficulty: Medium
+        answer: |
+          Use **BFS** for the shortest path in an unweighted graph (fewest edges), level-order problems,
+          and when the target is likely close to the start. Use **DFS** for exploring all paths,
+          backtracking, cycle detection, topological sort, connected components, and when memory is tight
+          on wide graphs (DFS uses O(depth), BFS O(width)).
+        follow_ups:
+          - Why doesn't BFS give shortest paths on weighted graphs?
+          - What is the time complexity of BFS on an adjacency matrix?
+    problems:
+      - title: Number of Islands
+        difficulty: Medium
+        statement: |
+          Given a grid of `'1'` (land) and `'0'` (water), count islands (groups of land connected
+          horizontally or vertically).
+        brute: |
+          Same idea as optimised; the naive mistake is re-counting cells without marking them visited.
+        optimized: |
+          Scan every cell. When you find unvisited land, increment the count and flood-fill (DFS or BFS)
+          the whole island, marking it visited.
+        algorithm: |
+          1. For each cell `(r, c)` with `'1'`: count += 1; DFS from it.
+          2. DFS: out of bounds or not `'1'` → return; mark `'0'`; recurse into 4 neighbours.
+        time: O(rows × cols)
+        space: O(rows × cols) worst-case recursion (use BFS or an explicit stack for big grids)
+        code: |
+          def num_islands(grid: list[list[str]]) -> int:
+              rows, cols = len(grid), len(grid[0])
+              def sink(r: int, c: int) -> None:
+                  stack = [(r, c)]
+                  while stack:
+                      r, c = stack.pop()
+                      if 0 <= r < rows and 0 <= c < cols and grid[r][c] == "1":
+                          grid[r][c] = "0"
+                          stack.extend([(r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)])
+              count = 0
+              for r in range(rows):
+                  for c in range(cols):
+                      if grid[r][c] == "1":
+                          count += 1
+                          sink(r, c)
+              return count
+        follow_ups:
+          - Solve it without modifying the grid.
+          - Return the size of the largest island.
+          - How would Union-Find solve it when cells become land one at a time?
+      - title: Course Schedule (Topological Sort)
+        difficulty: Medium
+        statement: |
+          There are `n` courses and pairs `[a, b]` meaning you must take `b` before `a`. Return true if
+          you can finish all courses (the prerequisite graph has no cycle).
+        brute: |
+          DFS from every node looking for a path back to itself. O(V · (V + E)).
+        optimized: |
+          Kahn's algorithm: repeatedly take courses with no remaining prerequisites (in-degree 0). If every
+          course is taken, there is no cycle.
+        algorithm: |
+          1. Build adjacency list `b → a` and in-degree counts.
+          2. Queue all courses with in-degree 0.
+          3. Pop a course, count it, decrement in-degrees of its dependents, enqueue any that reach 0.
+          4. Return `taken == n`.
+        time: O(V + E)
+        space: O(V + E)
+        code: |
+          from collections import deque
+
+          def can_finish(n: int, prereqs: list[list[int]]) -> bool:
+              graph = [[] for _ in range(n)]
+              indeg = [0] * n
+              for a, b in prereqs:
+                  graph[b].append(a)
+                  indeg[a] += 1
+              q = deque(i for i in range(n) if indeg[i] == 0)
+              taken = 0
+              while q:
+                  c = q.popleft()
+                  taken += 1
+                  for nxt in graph[c]:
+                      indeg[nxt] -= 1
+                      if indeg[nxt] == 0:
+                          q.append(nxt)
+              return taken == n
+        follow_ups:
+          - Return a valid order of courses.
+          - Detect the cycle using DFS colours (white/grey/black).
+
+  - title: Greedy Algorithms
+    difficulty: Medium
+    overview: >
+      Make the locally best choice at each step and never revisit it. Works only when you can prove the
+      local choice leads to a global optimum.
+    explanation: |
+      Greedy works when a problem has the **greedy-choice property** (a locally optimal choice is part of
+      some optimal solution) and **optimal substructure**. Prove it with an **exchange argument**: take
+      any optimal solution and show you can swap in the greedy choice without making it worse.
+
+      Classic greedy problems: activity selection (earliest finish time), fractional knapsack, Huffman
+      coding, minimum spanning trees, Dijkstra, jump game, gas station.
+
+      Counterexample to remember: coin change with coins `{1, 3, 4}` and amount 6. Greedy takes
+      4+1+1 (3 coins); optimal is 3+3 (2 coins). That problem needs DP.
+    concepts:
+      - Greedy-choice property and optimal substructure
+      - Exchange argument proofs
+      - Sort by the right key (often end time)
+      - Greedy vs DP
+      - Fractional vs 0/1 knapsack
+    questions:
+      - q: How do you know if a greedy approach will work?
+        difficulty: Medium
+        answer: |
+          You need the greedy-choice property and optimal substructure, ideally proven with an exchange
+          argument. In an interview, try small counterexamples: if you can construct a case where the
+          locally best choice loses (coin change with {1,3,4}), switch to DP. Fractional knapsack is greedy;
+          0/1 knapsack is not.
+        follow_ups:
+          - Prove that picking the activity that finishes earliest is optimal.
+    problems:
+      - title: Non-overlapping Intervals
+        difficulty: Medium
+        statement: |
+          Return the minimum number of intervals to remove so the rest don't overlap.
+          Example: `[[1,2],[2,3],[3,4],[1,3]]` → `1`.
+        brute: |
+          Try every subset of intervals to keep. O(2ⁿ).
+        optimized: |
+          Activity selection: sort by end time and keep each interval that starts at or after the last
+          kept end. Keeping the earliest-finishing interval leaves the most room for the rest.
+        algorithm: |
+          1. Sort by end.
+          2. `end = -∞, kept = 0`; for each interval: if `start >= end`, keep it (`kept += 1`, `end = its end`).
+          3. Return `n - kept`.
+        time: O(n log n)
+        space: O(1) extra
+        code: |
+          def erase_overlap_intervals(intervals: list[list[int]]) -> int:
+              intervals.sort(key=lambda x: x[1])
+              end, kept = float("-inf"), 0
+              for s, e in intervals:
+                  if s >= end:
+                      kept += 1
+                      end = e
+              return len(intervals) - kept
+        follow_ups:
+          - Why does sorting by start time fail here?
+          - Minimum arrows to burst balloons uses the same idea; explain how.
+      - title: Jump Game
+        difficulty: Medium
+        statement: |
+          `nums[i]` is the maximum jump length from index `i`. Starting at index 0, can you reach the last
+          index?
+          Example: `[2,3,1,1,4]` → true; `[3,2,1,0,4]` → false.
+        brute: |
+          DFS/DP over all reachable jumps. O(n²).
+        optimized: |
+          Track the farthest index reachable so far. If you ever stand on an index beyond it, you're stuck.
+        algorithm: |
+          1. `reach = 0`.
+          2. For `i, x`: if `i > reach` return false; `reach = max(reach, i + x)`.
+          3. Return true.
+        time: O(n)
+        space: O(1)
+        code: |
+          def can_jump(nums: list[int]) -> bool:
+              reach = 0
+              for i, x in enumerate(nums):
+                  if i > reach:
+                      return False
+                  reach = max(reach, i + x)
+              return True
+        follow_ups:
+          - Return the minimum number of jumps to reach the end.
+
+  - title: Dynamic Programming
+    difficulty: Hard
+    overview: >
+      Solve problems with overlapping subproblems by solving each subproblem once and reusing the
+      result, either top-down (memoisation) or bottom-up (tabulation).
+    explanation: |
+      DP applies when a problem has **optimal substructure** and **overlapping subproblems**.
+
+      A reliable process:
+      1. Define the **state**: what does `dp[i]` (or `dp[i][j]`) mean, in words?
+      2. Write the **transition**: how is `dp[i]` built from smaller states?
+      3. Set **base cases**.
+      4. Choose the **order** of computation (and the answer cell).
+      5. Optimise space if only the last row/few values are needed.
+
+      Common families: 1D (climbing stairs, house robber), knapsack (coin change, subset sum), strings
+      (LCS, edit distance), grids (unique paths), intervals (matrix chain), and DP on trees.
+    concepts:
+      - Overlapping subproblems and optimal substructure
+      - Memoisation (top-down) vs tabulation (bottom-up)
+      - State, transition, base case, order
+      - Space optimisation with rolling arrays
+      - Knapsack, LCS, edit distance families
+    questions:
+      - q: What is the difference between memoisation and tabulation?
+        difficulty: Medium
+        answer: |
+          **Memoisation** (top-down): write the natural recursion and cache results; computes only the
+          states actually needed; uses the call stack (risk of deep recursion).
+          **Tabulation** (bottom-up): fill a table in dependency order with loops; no recursion overhead,
+          easier to optimise space, but may compute states you never need. Both give the same complexity.
+        follow_ups:
+          - How do you decide the iteration order in tabulation?
+    problems:
+      - title: Climbing Stairs
+        difficulty: Easy
+        statement: |
+          You can climb 1 or 2 steps at a time. How many distinct ways are there to reach step `n`?
+          Example: `n = 3` → `3` (1+1+1, 1+2, 2+1).
+        brute: |
+          Plain recursion `ways(n) = ways(n-1) + ways(n-2)` recomputes the same values: O(2ⁿ).
+        optimized: |
+          It's Fibonacci. Keep only the last two values.
+        algorithm: |
+          1. `a, b = 1, 1` (ways to reach step 0 and step 1).
+          2. Repeat n-1 times: `a, b = b, a + b`.
+          3. Return `b`.
+        time: O(n)
+        space: O(1)
+        code: |
+          def climb_stairs(n: int) -> int:
+              a, b = 1, 1
+              for _ in range(n - 1):
+                  a, b = b, a + b
+              return b
+        follow_ups:
+          - What if you can take 1, 2 or 3 steps?
+          - What if some steps are broken?
+      - title: Coin Change
+        difficulty: Medium
+        statement: |
+          Given coin denominations and an amount, return the fewest coins that make the amount, or -1.
+          Coins are unlimited.
+          Example: `[1,2,5], 11` → `3` (5+5+1).
+        brute: |
+          Recursively try every coin at every step. Exponential. Greedy (largest coin first) is wrong for
+          sets like {1,3,4}.
+        optimized: |
+          `dp[a]` = fewest coins to make amount `a`. For each amount, try the last coin used:
+          `dp[a] = min(dp[a - c] + 1)` over coins `c ≤ a`.
+        algorithm: |
+          1. `dp = [∞] * (amount + 1)`, `dp[0] = 0`.
+          2. For `a` from 1 to amount, for each coin `c <= a`: `dp[a] = min(dp[a], dp[a - c] + 1)`.
+          3. Return `dp[amount]` or -1 if still ∞.
+        time: O(amount × coins)
+        space: O(amount)
+        code: |
+          def coin_change(coins: list[int], amount: int) -> int:
+              INF = amount + 1
+              dp = [0] + [INF] * amount
+              for a in range(1, amount + 1):
+                  for c in coins:
+                      if c <= a and dp[a - c] + 1 < dp[a]:
+                          dp[a] = dp[a - c] + 1
+              return dp[amount] if dp[amount] != INF else -1
+        follow_ups:
+          - Count the number of ways to make the amount instead.
+          - Why must the loops be ordered differently when counting combinations vs permutations?
+      - title: Longest Common Subsequence
+        difficulty: Medium
+        statement: |
+          Return the length of the longest subsequence common to two strings.
+          Example: `"abcde", "ace"` → `3`.
+        brute: |
+          Generate all subsequences of one string and check each in the other. O(2ⁿ · m).
+        optimized: |
+          `dp[i][j]` = LCS of `a[:i]` and `b[:j]`. If the last characters match, extend the diagonal;
+          otherwise take the better of dropping one character from either string.
+        algorithm: |
+          1. `dp` of size `(m+1) × (n+1)`, zeros.
+          2. If `a[i-1] == b[j-1]`: `dp[i][j] = dp[i-1][j-1] + 1`;
+             else `dp[i][j] = max(dp[i-1][j], dp[i][j-1])`.
+          3. Return `dp[m][n]`.
+        time: O(m × n)
+        space: O(m × n), reducible to O(min(m, n))
+        code: |
+          def lcs(a: str, b: str) -> int:
+              m, n = len(a), len(b)
+              dp = [[0] * (n + 1) for _ in range(m + 1)]
+              for i in range(1, m + 1):
+                  for j in range(1, n + 1):
+                      if a[i - 1] == b[j - 1]:
+                          dp[i][j] = dp[i - 1][j - 1] + 1
+                      else:
+                          dp[i][j] = max(dp[i - 1][j], dp[i][j - 1])
+              return dp[m][n]
+        follow_ups:
+          - Reconstruct the subsequence itself.
+          - How is edit distance related to LCS?

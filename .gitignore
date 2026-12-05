@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+backend/.env
+
+# Node
+node_modules/
+frontend/dist/
+
+# Env and OS
+.env
+.DS_Store
+*.tsbuildinfo
+.vercel/
+.claude/settings.local.json

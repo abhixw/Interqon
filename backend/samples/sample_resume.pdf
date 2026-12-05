@@ -1,0 +1,32 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 842] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>
+endobj
+4 0 obj
+<< /Length 967 >>
+stream
+BT /F1 10 Tf 50 800 Td 13 TL (Priya Sharma - priya@example.com) Tj T* (Skills: Python, JavaScript, SQL, FastAPI, React, PostgreSQL, Redis, Docker, Git) Tj T* (Experience) Tj T* (Backend Intern, Acme Payments \(May 2025 - Jul 2025\)) Tj T* (Built REST APIs in FastAPI for the refunds dashboard used by the support team.) Tj T* (Reduced report generation time from 40 seconds to 3 seconds using Redis caching.) Tj T* (Projects) Tj T* (StudyBuddy - a note sharing platform for students) Tj T* (Built with React frontend and FastAPI backend with PostgreSQL database.) Tj T* (Implemented JWT authentication and role based access for teachers and students.) Tj T* (Used Celery with Redis for sending email reminders in the background.) Tj T* (Achievements) Tj T* (Winner, Smart India Hackathon 2024 \(software edition\)) Tj T* (Certifications) Tj T* (AWS Certified Cloud Practitioner) Tj T* (Education) Tj T* (B.E. Computer Science, City Engineering College, 2026) Tj T* ET
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000241 00000 n 
+0000001259 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+1329
+%%EOF

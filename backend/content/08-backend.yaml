@@ -1,0 +1,998 @@
+slug: backend
+name: Backend Development
+short_name: Backend
+position: 8
+description: >
+  How servers are structured and secured: API design, HTTP, authentication, middleware, validation,
+  async work, caching, rate limiting and service architecture, with FastAPI, Django and Node.js examples.
+topics:
+  - title: Backend Architecture
+    difficulty: Medium
+    overview: >
+      How a backend is organised into layers - routes, services, data access - so business logic stays
+      testable and independent of frameworks and databases.
+    explanation: |
+      A common **layered** structure:
+      - **Presentation / API layer**: routes or controllers. Parse requests, validate input, call a
+        service, map results to HTTP responses.
+      - **Service / domain layer**: business rules ("an order can be cancelled only before shipping").
+      - **Data access layer**: repositories or ORM models talking to the database.
+      - **Infrastructure**: email, payments, queues, caches behind interfaces.
+
+      Dependencies point inward: routes depend on services, services on repository interfaces. That keeps
+      business logic free of HTTP details and lets you test services without a web server.
+
+      Also expected: configuration from environment variables (12-factor), structured logging, health
+      checks, migrations, and consistent error handling.
+    concepts:
+      - Controller → service → repository layers
+      - Separation of concerns
+      - Dependency injection
+      - 12-factor configuration
+      - Stateless application servers
+    questions:
+      - q: How would you structure a backend project, and why?
+        difficulty: Medium
+        answer: |
+          Group by feature or layer with clear boundaries: `routers/` (HTTP), `services/` (business logic),
+          `repositories/` or `models/` (data access), `schemas/` (request/response validation), `core/`
+          (config, security, DB session). Routes stay thin, services hold rules and are unit-testable, data
+          access is replaceable, and config comes from the environment. This keeps changes local and testing
+          easy.
+        example: |
+          app/
+            main.py            # create app, include routers, middleware
+            config.py          # settings from environment variables
+            db.py              # engine and session dependency
+            models.py          # ORM tables
+            schemas.py         # Pydantic request/response models
+            routers/orders.py  # HTTP endpoints, thin
+            services/orders.py # business rules
+        lang: text
+        follow_ups:
+          - Where would you put code that calls a payment provider?
+      - q: Why should application servers be stateless?
+        difficulty: Medium
+        answer: |
+          If no request depends on data kept in one server's memory (sessions, uploaded files, caches), any
+          server can handle any request. You can add or remove instances behind a load balancer, restart or
+          deploy without losing user data, and recover from crashes. Move state to shared stores: database,
+          Redis, object storage.
+        follow_ups:
+          - What breaks if you keep sessions in memory and add a second server?
+
+  - title: Client-Server Architecture
+    difficulty: Easy
+    overview: >
+      Clients request resources or actions; servers process requests and respond. Almost every web and
+      mobile app follows this model.
+    explanation: |
+      The client (browser, mobile app, another service) initiates requests; the server listens, processes
+      them, and returns responses. Communication uses a protocol (HTTP, WebSocket, gRPC) over TCP/IP.
+
+      **Thin vs thick clients**: thin clients render what the server sends; thick clients (SPAs, mobile
+      apps) hold more logic and call APIs.
+
+      **Tiers**: 2-tier (client ↔ database) vs 3-tier (client ↔ application server ↔ database). The
+      server, never the client, is the trust boundary: validate and authorise everything server-side.
+
+      Alternatives: peer-to-peer (BitTorrent, WebRTC media), where nodes act as both.
+    concepts:
+      - Request/response model
+      - Server is the trust boundary
+      - 2-tier vs 3-tier
+      - Polling vs WebSockets vs server-sent events
+      - Peer-to-peer contrast
+    questions:
+      - q: Explain client-server architecture with an example.
+        difficulty: Easy
+        answer: |
+          A food app (client) sends `GET /restaurants?near=...` over HTTPS. The server authenticates the
+          request, queries the database, applies business rules, and returns JSON. The client renders it.
+          The server centralises data and rules so every client sees consistent results and can't bypass
+          checks.
+        follow_ups:
+          - What are the disadvantages of client-server compared with peer-to-peer?
+      - q: How can a server push updates to a client?
+        difficulty: Medium
+        answer: |
+          - **Short polling**: client asks every few seconds; simple, wasteful.
+          - **Long polling**: server holds the request until there's data.
+          - **Server-Sent Events**: one-way stream over HTTP; good for notifications and feeds.
+          - **WebSockets**: full-duplex persistent connection; chat, games, collaboration.
+          - **Push notifications** for mobile apps in the background.
+        follow_ups:
+          - What extra infrastructure do WebSockets need when you have many servers?
+
+  - title: REST API Design
+    difficulty: Medium
+    overview: >
+      Designing predictable, consistent APIs: resource naming, methods, status codes, pagination,
+      filtering, versioning and error formats.
+    explanation: |
+      **Naming**: plural nouns, nested for ownership: `GET /users/42/orders`, not `/getOrdersForUser`.
+
+      **Methods**: `GET` (read), `POST` (create, 201 + Location), `PUT` (replace), `PATCH` (partial),
+      `DELETE` (204).
+
+      **Collections**: pagination (`?limit=20&cursor=abc` scales better than `offset`), filtering
+      (`?status=paid`), sorting (`?sort=-created_at`), sparse fields.
+
+      **Errors**: consistent JSON body, e.g. `{"error": {"code": "validation_failed", "message": "...",
+      "fields": {...}}}` with the right status code.
+
+      **Versioning**: `/v1/` in the path or a header; avoid breaking changes (add fields, don't rename).
+
+      **Idempotency keys** for POSTs that must not repeat (payments): the client sends a unique key; the
+      server stores the first result and returns it for retries.
+    concepts:
+      - Resource-oriented URLs
+      - Correct methods and status codes
+      - Cursor vs offset pagination
+      - Consistent error format
+      - Versioning and backward compatibility
+      - Idempotency keys
+    questions:
+      - q: Design REST endpoints for a blog with posts and comments.
+        difficulty: Medium
+        answer: |
+          ```
+          GET    /posts?author=7&limit=20&cursor=...   list posts
+          POST   /posts                               create (201)
+          GET    /posts/{id}                          read
+          PATCH  /posts/{id}                          edit title/body
+          DELETE /posts/{id}                          delete (204)
+          GET    /posts/{id}/comments                 list comments
+          POST   /posts/{id}/comments                 add comment
+          DELETE /comments/{id}                       delete comment
+          POST   /posts/{id}/likes                    like (idempotent per user)
+          DELETE /posts/{id}/likes                    unlike
+          ```
+          Authorisation: only the author (or an admin) may edit or delete.
+        follow_ups:
+          - Why is cursor pagination better than offset for a feed?
+          - How would you version this API when renaming a field?
+      - q: How do you make a payment API safe to retry?
+        difficulty: Hard
+        answer: |
+          Require an `Idempotency-Key` header. On the first request, store the key (unique constraint) with
+          the request hash and, after processing, the response. A retry with the same key returns the stored
+          response instead of charging again; a concurrent duplicate waits or gets 409. Keys expire after a
+          period. This handles client timeouts where the client doesn't know if the first attempt succeeded.
+        follow_ups:
+          - What if the same key arrives with a different request body?
+
+  - title: HTTP Methods and Status Codes
+    difficulty: Easy
+    overview: >
+      Methods express the intent of a request; status codes tell the client what happened, by class.
+    explanation: |
+      **Methods**: GET, POST, PUT, PATCH, DELETE, HEAD (headers only), OPTIONS (capabilities, CORS
+      preflight). **Safe**: GET, HEAD, OPTIONS. **Idempotent**: safe ones plus PUT and DELETE.
+
+      **Status classes**:
+      - **2xx** success: 200 OK, 201 Created, 202 Accepted (queued), 204 No Content.
+      - **3xx** redirection: 301 Moved Permanently, 302 Found, 304 Not Modified (caching).
+      - **4xx** client error: 400 Bad Request, 401 Unauthorized, 403 Forbidden, 404 Not Found,
+        405 Method Not Allowed, 409 Conflict, 413 Payload Too Large, 422 Unprocessable Entity,
+        429 Too Many Requests.
+      - **5xx** server error: 500 Internal Server Error, 502 Bad Gateway, 503 Service Unavailable,
+        504 Gateway Timeout.
+    concepts:
+      - Safe and idempotent methods
+      - Status code classes
+      - 401 vs 403, 400 vs 422
+      - 502 vs 503 vs 504
+      - Caching headers and 304
+    questions:
+      - q: What do 200, 201, 204, 400, 401, 403, 404, 409, 429, 500 and 503 mean?
+        difficulty: Easy
+        answer: |
+          200 success with body; 201 resource created; 204 success with no body; 400 malformed request;
+          401 not authenticated; 403 authenticated but not allowed; 404 not found; 409 conflict with current
+          state (duplicate email, version mismatch); 429 rate limited; 500 unexpected server error; 503
+          service temporarily unavailable (overloaded or in maintenance).
+        follow_ups:
+          - Which of these should a client automatically retry?
+      - q: What is the difference between 502, 503 and 504?
+        difficulty: Medium
+        answer: |
+          All come from a server or proxy in front of your app. **502 Bad Gateway**: the proxy got an invalid
+          response from upstream (app crashed or closed the connection). **503 Service Unavailable**: the
+          service is overloaded or in maintenance, often with `Retry-After`. **504 Gateway Timeout**: the
+          upstream didn't respond in time.
+        follow_ups:
+          - How would you debug a spike in 504s?
+      - q: What is the difference between a 301 and a 302 redirect?
+        difficulty: Easy
+        answer: |
+          301 is permanent: browsers and search engines cache it and update links. 302 (and 307) is temporary:
+          clients keep using the original URL. 307/308 additionally preserve the request method and body.
+        follow_ups:
+          - What does a 304 Not Modified response depend on?
+
+  - title: Authentication and Authorization
+    difficulty: Medium
+    overview: >
+      Authentication proves who a user is; authorization decides what that user is allowed to do.
+    explanation: |
+      **Authentication** methods: passwords (hashed with argon2/bcrypt), sessions with cookies, tokens
+      (JWT), OAuth/OpenID Connect ("Sign in with Google"), API keys for services, MFA (TOTP, passkeys).
+
+      **Authorization** models:
+      - **RBAC**: permissions attached to roles (admin, editor, viewer).
+      - **ABAC**: rules on attributes (user.department == document.department).
+      - **Ownership checks**: users may only access their own rows.
+
+      The most common real vulnerability is **broken object-level authorization (IDOR)**: `GET
+      /orders/123` returns someone else's order because the server checks login but not ownership.
+      Always scope queries by the current user.
+    concepts:
+      - AuthN vs AuthZ
+      - Password hashing
+      - Sessions vs tokens
+      - RBAC vs ABAC
+      - IDOR / broken object-level authorization
+    questions:
+      - q: What is the difference between authentication and authorization?
+        difficulty: Easy
+        answer: |
+          Authentication verifies identity ("you are Asha", via password, token, OAuth). Authorization
+          checks permissions for an action ("Asha may edit this document"). Authentication comes first;
+          a 401 means authentication failed, a 403 means authorization failed.
+        follow_ups:
+          - Give an example where a user is authenticated but not authorized.
+      - q: How should passwords be stored?
+        difficulty: Medium
+        answer: |
+          Never in plain text or with fast hashes (MD5, SHA-256). Use a slow, salted, memory-hard password
+          hashing function: argon2id (preferred), bcrypt or scrypt. Each password gets a unique random salt
+          (stored in the hash string) so identical passwords hash differently and rainbow tables don't work.
+          Add rate limiting on login, and compare in constant time.
+        example: |
+          from argon2 import PasswordHasher
+          ph = PasswordHasher()
+          stored = ph.hash("s3cret-pass")
+          ph.verify(stored, "s3cret-pass")   # True, raises on mismatch
+        lang: python
+        follow_ups:
+          - Why is a slow hash function desirable here?
+      - q: What is an IDOR vulnerability, and how do you prevent it?
+        difficulty: Medium
+        answer: |
+          Insecure Direct Object Reference: an endpoint uses an id from the request without checking the
+          user owns it, so changing `/invoices/101` to `/invoices/102` exposes another user's invoice.
+          Prevent it by scoping every query to the current user (`WHERE id = :id AND user_id = :me`) or
+          checking ownership in a reusable dependency, and add tests that try to access other users' data.
+          Random UUIDs reduce guessing but are not a fix.
+        follow_ups:
+          - Should the API return 403 or 404 for someone else's resource?
+
+  - title: JWT
+    difficulty: Medium
+    overview: >
+      A JSON Web Token is a signed, base64url-encoded set of claims that lets a server verify identity
+      without looking up a session.
+    explanation: |
+      Structure: `header.payload.signature`.
+      - Header: algorithm (`HS256`, `RS256`) and type.
+      - Payload (claims): `sub` (user id), `exp` (expiry), `iat`, `iss`, `aud`, roles.
+      - Signature: HMAC or RSA/ECDSA over header and payload.
+
+      The payload is **encoded, not encrypted**; anyone can read it, so no secrets inside. The signature
+      prevents tampering.
+
+      **Pros**: stateless verification, works across services. **Cons**: hard to revoke before expiry, size,
+      and security pitfalls.
+
+      **Practice**: short-lived access tokens (5-15 min) + longer refresh tokens (stored securely, rotated,
+      revocable). Validate `exp`, `iss`, `aud` and pin the algorithm (never accept `alg: none`). Store in an
+      `HttpOnly` cookie or memory rather than `localStorage` to reduce XSS exposure.
+    concepts:
+      - Header, payload, signature
+      - Signed vs encrypted
+      - Expiry and refresh tokens
+      - HS256 vs RS256
+      - Revocation strategies
+    questions:
+      - q: What is a JWT and how is it verified?
+        difficulty: Easy
+        answer: |
+          A compact token of three base64url parts. To verify, the server recomputes the signature over the
+          header and payload with its secret (HS256) or checks it with the issuer's public key (RS256), then
+          validates claims like `exp`, `iss` and `aud`. If valid, it trusts the claims (such as `sub`)
+          without a database lookup.
+        example: |
+          import jwt, datetime
+          token = jwt.encode(
+              {"sub": "42", "exp": datetime.datetime.now(datetime.UTC) + datetime.timedelta(minutes=15)},
+              SECRET, algorithm="HS256",
+          )
+          claims = jwt.decode(token, SECRET, algorithms=["HS256"])   # raises if expired or tampered
+        lang: python
+        follow_ups:
+          - Why must you pass the algorithms list when decoding?
+      - q: How do you log out or revoke a JWT?
+        difficulty: Hard
+        answer: |
+          A JWT stays valid until it expires, so: keep access tokens short-lived; revoke the **refresh
+          token** server-side (store refresh tokens or their ids and delete on logout); for immediate
+          revocation keep a denylist of token ids (`jti`) in Redis until their expiry, or a per-user
+          `token_version` checked on each request. On the client, delete the token or clear the cookie.
+        follow_ups:
+          - What is refresh-token rotation and why does it help detect theft?
+      - q: Where should a browser app store a JWT?
+        difficulty: Medium
+        answer: |
+          `localStorage` is readable by any script, so an XSS bug can steal the token. An `HttpOnly`,
+          `Secure`, `SameSite` cookie can't be read by JavaScript; add CSRF protection (SameSite plus a CSRF
+          token or custom header). Keeping the access token in memory with a refresh token in an HttpOnly
+          cookie is another common design.
+        follow_ups:
+          - What new risk do cookies introduce that localStorage doesn't?
+
+  - title: OAuth Fundamentals
+    difficulty: Hard
+    overview: >
+      OAuth 2.0 lets a user grant an application limited access to their data on another service without
+      sharing their password; OpenID Connect adds login on top.
+    explanation: |
+      **Roles**: resource owner (user), client (your app), authorization server (Google's login), resource
+      server (Google's APIs).
+
+      **Authorization Code flow with PKCE** (the standard for web and mobile):
+      1. App redirects the user to the provider with `client_id`, `redirect_uri`, `scope`, `state` and a
+         PKCE `code_challenge`.
+      2. User logs in and consents.
+      3. Provider redirects back with a short-lived **authorization code**.
+      4. App exchanges the code (plus `code_verifier`, and the client secret on servers) for an **access
+         token** (and refresh token).
+      5. App calls APIs with the access token.
+
+      **OpenID Connect** adds an **ID token** (a JWT about the user) for authentication ("Sign in with
+      Google"). OAuth alone is for authorization (delegated access).
+
+      `state` prevents CSRF on the callback; PKCE prevents intercepted codes from being used.
+    concepts:
+      - Roles in OAuth
+      - Authorization code flow with PKCE
+      - Scopes and consent
+      - OAuth vs OpenID Connect
+      - state and PKCE protections
+    questions:
+      - q: Explain the OAuth 2.0 authorization code flow.
+        difficulty: Hard
+        answer: |
+          The app redirects the user to the authorization server with its client id, requested scopes, a
+          redirect URI, a random `state` and a PKCE challenge. After the user logs in and consents, the server
+          redirects back with a one-time code. The app's backend exchanges the code (with the PKCE verifier
+          and client secret) for tokens over a direct back-channel call, then uses the access token to call
+          the API. Tokens never pass through the browser URL.
+        follow_ups:
+          - Why exchange a code for a token instead of returning the token directly?
+          - What attack does the state parameter prevent?
+      - q: What is the difference between OAuth and OpenID Connect?
+        difficulty: Medium
+        answer: |
+          OAuth 2.0 is an **authorization** framework: it grants an app an access token to call APIs on the
+          user's behalf. It doesn't define who the user is. OpenID Connect is an **authentication** layer on
+          top: it adds an ID token (JWT with `sub`, `email`, `name`), a userinfo endpoint and standard scopes
+          (`openid profile email`), enabling "Sign in with Google".
+        follow_ups:
+          - Why is using an access token to identify a user a mistake?
+
+  - title: Middleware
+    difficulty: Easy
+    overview: >
+      Middleware is code that runs around every request - before it reaches the route and after the
+      response is produced - for cross-cutting concerns.
+    explanation: |
+      Middleware forms a pipeline: each piece can inspect or modify the request, short-circuit with a
+      response, or call the next handler and then modify the response.
+
+      Typical uses: logging and request ids, authentication, CORS, compression, rate limiting, security
+      headers, error handling, timing metrics, body size limits.
+
+      **Order matters**: e.g. CORS must handle preflight before auth rejects it; error handling should wrap
+      everything. In Express, `app.use()` order is execution order; in FastAPI/Starlette, middleware added
+      last runs first (outermost).
+    concepts:
+      - Request/response pipeline
+      - Cross-cutting concerns
+      - Order of execution
+      - Short-circuiting
+      - Dependencies vs middleware in FastAPI
+    questions:
+      - q: What is middleware? Give an example.
+        difficulty: Easy
+        answer: |
+          A function that wraps request handling to apply logic to every request. A timing middleware records
+          how long each request took and adds a header.
+        example: |
+          import time
+          from fastapi import FastAPI, Request
+
+          app = FastAPI()
+
+          @app.middleware("http")
+          async def add_timing(request: Request, call_next):
+              start = time.perf_counter()
+              response = await call_next(request)
+              response.headers["X-Process-Time"] = f"{time.perf_counter() - start:.4f}"
+              return response
+        lang: python
+        follow_ups:
+          - Write the same middleware in Express.
+      - q: When would you use a FastAPI dependency instead of middleware?
+        difficulty: Medium
+        answer: |
+          Use **dependencies** (`Depends`) for per-route concerns that need typed results: the current user,
+          a DB session, pagination params, permission checks. They're explicit in the route signature and
+          easy to override in tests. Use **middleware** for concerns that apply to every request regardless of
+          route: logging, CORS, compression, security headers.
+        follow_ups:
+          - How do you override a dependency in tests?
+
+  - title: API Validation
+    difficulty: Easy
+    overview: >
+      Validate every input at the API boundary - type, format, range, size - and return clear errors,
+      because clients can send anything.
+    explanation: |
+      Validate: required fields, types, string lengths, numeric ranges, enums, formats (email, URL, UUID),
+      array sizes, file types and sizes, and business rules (end date after start date).
+
+      Use schema libraries: **Pydantic** (FastAPI), Django REST Framework serializers, **Zod** or **Joi**
+      (Node). Return **422/400** with field-level messages.
+
+      Validation complements, never replaces, other defences: parameterised queries for SQL, output
+      encoding for XSS, authorisation checks, database constraints.
+
+      Also validate **responses** (response models) so internal fields like password hashes never leak.
+    concepts:
+      - Validate at the boundary
+      - Schema validation libraries
+      - Field-level error messages
+      - Allow-lists over block-lists
+      - Response models prevent data leaks
+    questions:
+      - q: How does FastAPI validate requests?
+        difficulty: Easy
+        answer: |
+          You declare parameter types and Pydantic models; FastAPI parses path, query, header and body data,
+          converts types, applies constraints (`Field(min_length=..., ge=...)`, `EmailStr`, custom
+          validators), and returns a 422 with details for invalid input before your function runs. A
+          `response_model` filters the output.
+        example: |
+          from pydantic import BaseModel, EmailStr, Field
+
+          class SignupIn(BaseModel):
+              email: EmailStr
+              name: str = Field(min_length=1, max_length=80)
+              age: int = Field(ge=13, le=120)
+
+          class UserOut(BaseModel):
+              id: int
+              email: EmailStr          # password_hash is never returned
+
+          @app.post("/users", response_model=UserOut, status_code=201)
+          def signup(body: SignupIn): ...
+        lang: python
+        follow_ups:
+          - How would you validate that end_date is after start_date?
+      - q: Why isn't client-side validation enough?
+        difficulty: Easy
+        answer: |
+          Client validation improves UX but anyone can bypass it with curl, Postman or a modified client.
+          The server must validate everything because it's the trust boundary.
+        follow_ups:
+          - What is mass assignment, and how do schemas prevent it?
+
+  - title: Error Handling
+    difficulty: Medium
+    overview: >
+      Handle errors consistently: expected errors become clear 4xx responses, unexpected ones become a
+      generic 500 that is logged with context but leaks nothing.
+    explanation: |
+      Distinguish:
+      - **Expected / domain errors** (not found, validation, conflict, insufficient balance) → specific
+        4xx with a helpful message and a stable error code.
+      - **Unexpected errors** (bugs, outages) → 500 with a generic message and a request id; full stack
+        trace only in logs.
+
+      Centralise with exception handlers (FastAPI `@app.exception_handler`, Express error middleware with
+      four arguments). Use custom exception classes for domain errors.
+
+      For calls to other services: timeouts on every call, retries with exponential backoff and jitter for
+      transient failures (only for idempotent operations), and circuit breakers to stop hammering a failing
+      dependency.
+    concepts:
+      - Expected vs unexpected errors
+      - Centralised exception handlers
+      - Consistent error response format
+      - Don't leak stack traces
+      - Timeouts, retries, circuit breakers
+    questions:
+      - q: How do you implement consistent error handling in an API?
+        difficulty: Medium
+        answer: |
+          Define domain exceptions (`NotFound`, `Conflict`), raise them from services, and register handlers
+          that map each to a status code and a uniform JSON body. Add a catch-all handler that logs the
+          exception with a request id and returns a generic 500.
+        example: |
+          class AppError(Exception):
+              status = 400
+              code = "bad_request"
+              def __init__(self, message: str):
+                  self.message = message
+
+          class NotFound(AppError):
+              status, code = 404, "not_found"
+
+          @app.exception_handler(AppError)
+          async def app_error_handler(request, exc: AppError):
+              return JSONResponse({"error": {"code": exc.code, "message": exc.message}}, status_code=exc.status)
+        lang: python
+        follow_ups:
+          - What should the client see when the database is down?
+      - q: What are retries with exponential backoff and jitter?
+        difficulty: Hard
+        answer: |
+          On a transient failure (timeout, 503, 429), retry after increasing delays (e.g. 0.5s, 1s, 2s, 4s),
+          adding randomness (jitter) so many clients don't retry in sync and overload the service again. Cap
+          the number of attempts and only retry idempotent operations (or use idempotency keys). Respect
+          `Retry-After` headers.
+        follow_ups:
+          - What is a circuit breaker and when does it open?
+
+  - title: Synchronous vs Asynchronous Programming
+    difficulty: Medium
+    overview: >
+      Synchronous code blocks while it waits; asynchronous code lets one thread handle other work while
+      waiting for I/O.
+    explanation: |
+      Most backend time is spent **waiting** on I/O (database, HTTP calls, disk). With synchronous code,
+      each waiting request ties up a thread; with async (event loop + `async/await`), one thread
+      interleaves many requests while they wait.
+
+      **Async helps I/O-bound work**, not CPU-bound work. Heavy computation blocks the event loop; move it
+      to a process pool or a background worker.
+
+      **FastAPI**: `async def` endpoints run on the event loop (must use async libraries: asyncpg, httpx
+      async); plain `def` endpoints run in a thread pool, so blocking libraries are fine there. Calling a
+      blocking function inside `async def` freezes every request on that worker.
+
+      **Node.js** is async by design: a single-threaded event loop with non-blocking I/O.
+    concepts:
+      - Blocking vs non-blocking I/O
+      - Event loop and coroutines
+      - I/O-bound vs CPU-bound
+      - Thread pools for blocking code
+      - FastAPI def vs async def
+    questions:
+      - q: What is the difference between synchronous and asynchronous programming?
+        difficulty: Easy
+        answer: |
+          Synchronous code executes step by step and blocks while waiting for an operation to finish.
+          Asynchronous code starts an operation and continues with other work, resuming when the result is
+          ready (callbacks, promises, `async/await`). Async improves throughput for I/O-heavy servers because
+          waiting doesn't occupy a thread.
+        follow_ups:
+          - Does async make a single request faster?
+      - q: What happens if you call time.sleep or a blocking database driver inside an async def endpoint in FastAPI?
+        difficulty: Hard
+        answer: |
+          It blocks the event loop thread, so no other request on that worker can progress until it returns;
+          latency spikes for everyone. Use async equivalents (`await asyncio.sleep`, async drivers), declare
+          the endpoint with plain `def` so FastAPI runs it in a thread pool, or wrap the call with
+          `run_in_threadpool` / `asyncio.to_thread`.
+        follow_ups:
+          - How would you handle a CPU-heavy task like PDF generation?
+
+  - title: Background Jobs
+    difficulty: Medium
+    overview: >
+      Work that doesn't need to finish before responding - emails, reports, video processing - should run
+      in background workers fed by a queue.
+    explanation: |
+      Pattern: the API validates the request, stores a job record, pushes a message to a **queue** (Redis,
+      RabbitMQ, SQS) and returns **202 Accepted** with a job id. **Workers** consume messages and do the
+      work; the client polls a status endpoint or gets a webhook/notification.
+
+      Tools: **Celery**, RQ, Dramatiq, Arq (Python); BullMQ (Node); Sidekiq (Ruby). FastAPI's
+      `BackgroundTasks` runs work in-process after the response - fine for tiny tasks, but lost if the
+      process dies.
+
+      Design for failure: **retries** with backoff, **idempotent** jobs (safe to run twice), dead-letter
+      queues, timeouts, and monitoring. Scheduled jobs use cron, Celery beat or APScheduler.
+    concepts:
+      - Producer, queue, worker
+      - 202 Accepted and status polling
+      - Retries and idempotency
+      - Dead-letter queues
+      - In-process tasks vs real queues
+    questions:
+      - q: When and how would you use a background job queue?
+        difficulty: Medium
+        answer: |
+          When work is slow (seconds to minutes), unreliable (third-party APIs), or doesn't affect the
+          immediate response: sending emails, generating PDFs, processing uploads, syncing data. The API
+          enqueues a job and returns quickly; a separate worker process runs it with retries. This keeps
+          response times low and absorbs spikes.
+        example: |
+          # tasks.py
+          from celery import Celery
+          celery = Celery("app", broker="redis://localhost:6379/0")
+
+          @celery.task(bind=True, max_retries=3, default_retry_delay=30)
+          def send_welcome_email(self, user_id: int):
+              try:
+                  email_service.send_welcome(user_id)
+              except TemporaryError as exc:
+                  raise self.retry(exc=exc)
+
+          # in the endpoint
+          send_welcome_email.delay(user.id)
+        lang: python
+        follow_ups:
+          - Why should tasks receive ids instead of whole objects?
+      - q: Why must background jobs be idempotent?
+        difficulty: Medium
+        answer: |
+          Queues usually guarantee at-least-once delivery: a worker may crash after doing the work but before
+          acknowledging, so the job runs again. If the job charges a card or sends an email, running twice is
+          harmful. Make jobs check whether the work was already done (status columns, unique keys) before
+          acting.
+        follow_ups:
+          - What is a dead-letter queue?
+
+  - title: Caching
+    difficulty: Medium
+    overview: >
+      Caching stores the results of expensive work closer to where they're needed, trading freshness and
+      memory for speed.
+    explanation: |
+      **Layers**: browser cache (HTTP headers), CDN (static assets, edge caching), application cache
+      (Redis/Memcached), database cache (buffer pool), in-process memoisation.
+
+      **Patterns**:
+      - **Cache-aside** (lazy loading): read cache → on miss, read DB and populate cache. Most common.
+      - **Write-through**: write to cache and DB together.
+      - **Write-behind**: write to cache, flush to DB later (fast, risk of loss).
+
+      **Invalidation**: TTLs, delete on update, versioned keys. **Eviction**: LRU, LFU.
+
+      **Problems**: stale data, **cache stampede** (many misses at once after expiry; fix with locking,
+      request coalescing, or early refresh), and caching per-user data under shared keys (data leaks).
+
+      HTTP caching: `Cache-Control: max-age`, `ETag` + `If-None-Match` → 304.
+    concepts:
+      - Cache-aside, write-through, write-behind
+      - TTL and invalidation
+      - LRU/LFU eviction
+      - Cache stampede
+      - HTTP caching headers and CDNs
+    questions:
+      - q: Explain the cache-aside pattern.
+        difficulty: Medium
+        answer: |
+          The application checks the cache first. On a hit it returns the cached value. On a miss it reads
+          from the database, stores the result in the cache with a TTL, and returns it. On updates it writes
+          the database and deletes (invalidates) the cache key so the next read reloads fresh data.
+        example: |
+          def get_product(pid: int) -> dict:
+              key = f"product:{pid}"
+              cached = redis.get(key)
+              if cached:
+                  return json.loads(cached)
+              product = db.fetch_product(pid)
+              redis.setex(key, 300, json.dumps(product))   # 5-minute TTL
+              return product
+
+          def update_product(pid: int, data: dict) -> None:
+              db.update_product(pid, data)
+              redis.delete(f"product:{pid}")
+        lang: python
+        follow_ups:
+          - Why delete the key on update instead of writing the new value?
+      - q: What is a cache stampede and how do you prevent it?
+        difficulty: Hard
+        answer: |
+          When a hot key expires, many concurrent requests miss at once and all hit the database, which can
+          overload it. Prevent it with a lock so only one request recomputes while others wait or serve stale
+          data, probabilistic early refresh before expiry, staggered (jittered) TTLs, or background refresh
+          of hot keys.
+        follow_ups:
+          - What data should never be cached?
+
+  - title: Rate Limiting
+    difficulty: Medium
+    overview: >
+      Rate limiting caps how many requests a client can make in a time window, protecting services from
+      abuse, brute force and overload.
+    explanation: |
+      **Algorithms**:
+      - **Fixed window**: count per minute; simple, bursty at window edges.
+      - **Sliding window log / counter**: smoother, more memory.
+      - **Token bucket**: tokens refill at rate r up to capacity b; each request spends one. Allows bursts
+        up to b with average rate r. Very common.
+      - **Leaky bucket**: requests drain at a constant rate; smooths traffic.
+
+      Key by user id, API key or IP. Return **429** with `Retry-After` and rate-limit headers. With several
+      servers, keep counters in **Redis** (atomic `INCR` + `EXPIRE`, or a Lua script) or enforce at the API
+      gateway.
+
+      Stricter limits for sensitive endpoints (login, OTP, password reset).
+    concepts:
+      - Fixed window, sliding window, token bucket, leaky bucket
+      - Keys - user, API key, IP
+      - 429 and Retry-After
+      - Distributed counters in Redis
+      - Gateway vs application limits
+    questions:
+      - q: Explain the token bucket algorithm.
+        difficulty: Medium
+        answer: |
+          Each client has a bucket holding up to `capacity` tokens, refilled at `rate` tokens per second.
+          A request consumes one token; if none are left, it's rejected (429). It allows short bursts up to
+          the capacity while enforcing the average rate.
+        example: |
+          import time
+
+          class TokenBucket:
+              def __init__(self, rate: float, capacity: int):
+                  self.rate, self.capacity = rate, capacity
+                  self.tokens, self.last = capacity, time.monotonic()
+
+              def allow(self) -> bool:
+                  now = time.monotonic()
+                  self.tokens = min(self.capacity, self.tokens + (now - self.last) * self.rate)
+                  self.last = now
+                  if self.tokens >= 1:
+                      self.tokens -= 1
+                      return True
+                  return False
+        lang: python
+        follow_ups:
+          - How would you implement this across many servers?
+      - q: How would you implement rate limiting with Redis?
+        difficulty: Hard
+        answer: |
+          Fixed window: `key = f"rl:{user}:{minute}"`; `INCR key`; on the first increment set `EXPIRE key 60`;
+          reject if the count exceeds the limit. Do both atomically with a pipeline or Lua script. For a
+          sliding window, use a sorted set of timestamps (`ZADD`, `ZREMRANGEBYSCORE`, `ZCARD`) or a
+          token bucket in Lua. Redis keeps the counters shared across all app servers.
+        follow_ups:
+          - What happens to your rate limiter if Redis goes down - fail open or closed?
+
+  - title: Microservices
+    difficulty: Hard
+    overview: >
+      Microservices split an application into small, independently deployable services that own their
+      data and communicate over the network.
+    explanation: |
+      **Benefits**: independent deployment and scaling, team autonomy, technology choice per service,
+      fault isolation.
+
+      **Costs**: network calls fail and add latency, distributed transactions are hard (use **sagas** and
+      eventual consistency), data is duplicated, debugging needs distributed tracing, and operations need
+      service discovery, API gateways, CI/CD per service, and observability.
+
+      **Communication**: synchronous (REST, gRPC) or asynchronous (events via Kafka/RabbitMQ). Async events
+      reduce coupling.
+
+      Start with a **modular monolith** and extract services when a part needs independent scaling or a
+      separate team owns it.
+    concepts:
+      - Service per bounded context, database per service
+      - Sync vs async communication
+      - API gateway and service discovery
+      - Sagas for distributed transactions
+      - Observability and tracing
+    questions:
+      - q: What are the pros and cons of microservices?
+        difficulty: Medium
+        answer: |
+          Pros: deploy and scale services independently, teams own services end to end, failures can be
+          isolated, different tech stacks are possible. Cons: operational complexity, network latency and
+          partial failures, no simple cross-service transactions, data consistency challenges, harder testing
+          and debugging, and more infrastructure. For a small team, a well-structured monolith is usually
+          better.
+        follow_ups:
+          - What is a distributed monolith?
+      - q: How do you handle a transaction that spans multiple services?
+        difficulty: Hard
+        answer: |
+          Avoid two-phase commit; use a **saga**: a sequence of local transactions, each publishing an event
+          that triggers the next, with **compensating actions** to undo earlier steps on failure (cancel
+          order, refund payment). Choreography uses events between services; orchestration uses a central
+          coordinator. Combine with the **outbox pattern** so a DB write and its event are published reliably.
+        follow_ups:
+          - What is the transactional outbox pattern?
+
+  - title: Database Integration
+    difficulty: Medium
+    overview: >
+      Connecting a backend to a database safely and efficiently: ORMs, connection pooling, transactions,
+      migrations and avoiding N+1 queries.
+    explanation: |
+      **ORM vs raw SQL**: ORMs (SQLAlchemy, Django ORM, Prisma, Sequelize) map rows to objects and speed
+      up development; raw SQL gives full control for complex queries. Most projects use an ORM with SQL
+      escape hatches.
+
+      **Security**: always use parameterised queries; never build SQL with string formatting
+      (SQL injection).
+
+      **Performance**: connection pooling, indexes, avoiding the **N+1 problem** (load related rows with
+      joins or `selectinload`/`prefetch_related`), selecting only needed columns, pagination.
+
+      **Correctness**: one transaction per unit of work, appropriate isolation, constraints in the
+      database.
+
+      **Migrations** (Alembic, Django migrations, Prisma migrate) version schema changes; make them
+      backward compatible for zero-downtime deploys (add column, deploy code, backfill, then drop the old).
+    concepts:
+      - ORM vs raw SQL
+      - Parameterised queries
+      - N+1 queries
+      - Connection pooling
+      - Migrations and zero-downtime changes
+    questions:
+      - q: What is the N+1 query problem and how do you fix it?
+        difficulty: Medium
+        answer: |
+          Loading a list (1 query) and then accessing a relationship for each item triggers one more query
+          per item (N queries). 100 posts with authors becomes 101 queries. Fix by eager loading: a join or a
+          second batched `IN` query (`selectinload` in SQLAlchemy, `select_related`/`prefetch_related` in
+          Django, `include` in Prisma).
+        example: |
+          from sqlalchemy import select
+          from sqlalchemy.orm import selectinload
+
+          # 2 queries total instead of 1 + N
+          posts = session.scalars(
+              select(Post).options(selectinload(Post.author)).limit(100)
+          ).all()
+        lang: python
+        follow_ups:
+          - How would you detect N+1 queries in a running app?
+      - q: How do you prevent SQL injection?
+        difficulty: Easy
+        answer: |
+          Use parameterised queries or an ORM so user input is sent as data, never concatenated into SQL.
+          Validate input, use least-privilege database accounts, and never interpolate identifiers from user
+          input (allow-list column names for sorting).
+        example: |
+          # Vulnerable
+          cursor.execute(f"SELECT * FROM users WHERE email = '{email}'")
+          # Safe
+          cursor.execute("SELECT * FROM users WHERE email = %s", (email,))
+        lang: python
+        follow_ups:
+          - How would you safely support sorting by a column the user chooses?
+
+  - title: API Security
+    difficulty: Hard
+    overview: >
+      Protecting APIs against the most common attacks: broken authorization, injection, excessive data
+      exposure, abuse and misconfiguration.
+    explanation: |
+      Key items (OWASP API Top 10 in practice):
+      - **Object-level authorization** on every resource access (no IDOR).
+      - **Strong authentication**: hashed passwords, MFA, short-lived tokens, secure cookies.
+      - **Input validation** and parameterised queries.
+      - **Response filtering**: return only needed fields; never internal ids, hashes or secrets.
+      - **Rate limiting** and resource limits (payload size, pagination caps, timeouts).
+      - **CORS** configured to specific origins, not `*` with credentials.
+      - **CSRF** protection for cookie-based auth.
+      - **HTTPS everywhere**, HSTS, security headers.
+      - **Secrets** in environment variables or a secret manager, never in code or git.
+      - Logging and monitoring of auth failures; dependency updates.
+    concepts:
+      - OWASP API Top 10
+      - Authorization on every object
+      - CORS and CSRF
+      - Secrets management
+      - Least privilege and defence in depth
+    questions:
+      - q: How would you secure a REST API?
+        difficulty: Medium
+        answer: |
+          HTTPS only; authenticate every request (short-lived tokens or secure session cookies); authorise
+          each resource by ownership or role; validate all input with schemas; use parameterised queries;
+          return minimal response models; rate-limit, especially auth endpoints; restrict CORS to known
+          origins; protect cookie-auth endpoints from CSRF; keep secrets out of code; log security events;
+          and keep dependencies patched.
+        follow_ups:
+          - Which of these would you test automatically, and how?
+      - q: What is CORS and what does it protect?
+        difficulty: Medium
+        answer: |
+          Cross-Origin Resource Sharing is a browser mechanism that relaxes the same-origin policy. By
+          default, a page on `a.com` can send requests to `api.b.com` but can't read the responses. The API
+          opts in with headers like `Access-Control-Allow-Origin: https://a.com`. Non-simple requests trigger
+          a preflight `OPTIONS`. CORS protects users' browsers from malicious sites reading data; it's not
+          server-side access control, since curl ignores it.
+        follow_ups:
+          - Why can't you combine Access-Control-Allow-Origin * with credentials?
+      - q: What is CSRF and how do you prevent it?
+        difficulty: Medium
+        answer: |
+          Cross-Site Request Forgery tricks a logged-in user's browser into sending a state-changing request
+          to your site (a hidden form posting to `/transfer`), and the browser attaches the session cookie
+          automatically. Prevent it with `SameSite=Lax/Strict` cookies, anti-CSRF tokens in forms, requiring a
+          custom header (which cross-site forms can't set), and never changing state on GET.
+        follow_ups:
+          - Are APIs that use Authorization headers vulnerable to CSRF?
+
+  - title: FastAPI, Django and Node.js Fundamentals
+    difficulty: Medium
+    overview: >
+      The three backend stacks students use most: how each handles routing, validation, data access and
+      concurrency, and when to choose which.
+    explanation: |
+      **FastAPI** (Python): ASGI, async-first, type hints drive validation (Pydantic) and automatic
+      OpenAPI docs at `/docs`. Dependency injection with `Depends`. Pairs with SQLAlchemy or SQLModel and
+      Alembic. Great for APIs and ML-serving.
+
+      **Django** (Python): batteries included - ORM, migrations, admin panel, auth, forms, templates.
+      Django REST Framework adds serializers, viewsets and permissions for APIs. Great for data-heavy apps
+      that benefit from the admin and conventions.
+
+      **Node.js** (JavaScript/TypeScript): V8 runtime with an event loop and non-blocking I/O.
+      **Express** is minimal (middleware + routes); **NestJS** adds structure (modules, DI, decorators).
+      Same language as the frontend; huge npm ecosystem; great for real-time (Socket.IO).
+    concepts:
+      - ASGI vs WSGI
+      - Pydantic validation and OpenAPI
+      - Django ORM, admin and DRF
+      - Express middleware model
+      - Choosing a stack
+    questions:
+      - q: Why would you choose FastAPI over Django, or vice versa?
+        difficulty: Medium
+        answer: |
+          FastAPI for API-first services where you want async I/O, automatic validation and docs from type
+          hints, and freedom to choose libraries (ORM, auth). Django when you want an integrated framework
+          with ORM, migrations, admin, auth and conventions, especially for CRUD-heavy products and teams
+          that value "one way to do it". Django supports async views too, but its ecosystem is mostly sync.
+        follow_ups:
+          - What does FastAPI generate at /docs, and how?
+      - q: What is the difference between WSGI and ASGI?
+        difficulty: Medium
+        answer: |
+          WSGI is the synchronous Python interface between web servers and apps (Django classic, Flask): one
+          request per worker thread at a time. ASGI is its asynchronous successor (FastAPI, Starlette, Django
+          Channels) supporting `async` handlers, WebSockets and long-lived connections, so one worker can
+          serve many concurrent I/O-bound requests. Servers: Gunicorn (WSGI), Uvicorn/Hypercorn (ASGI).
+        follow_ups:
+          - How do you run FastAPI in production with multiple workers?
+      - q: Show a minimal endpoint in FastAPI and in Express.
+        difficulty: Easy
+        answer: |
+          Both define a route, read a path parameter and return JSON; FastAPI validates `item_id` as an int
+          automatically, Express needs manual parsing or a validation library.
+        example: |
+          # FastAPI
+          from fastapi import FastAPI, HTTPException
+          app = FastAPI()
+
+          @app.get("/items/{item_id}")
+          def get_item(item_id: int):
+              item = ITEMS.get(item_id)
+              if item is None:
+                  raise HTTPException(404, "Item not found")
+              return item
+
+          // Express
+          const express = require("express");
+          const app = express();
+          app.get("/items/:id", (req, res) => {
+            const item = ITEMS.get(Number(req.params.id));
+            if (!item) return res.status(404).json({ detail: "Item not found" });
+            res.json(item);
+          });
+          app.listen(3000);
+        lang: text
+        follow_ups:
+          - How does error handling differ between the two?

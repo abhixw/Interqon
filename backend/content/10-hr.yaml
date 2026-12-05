@@ -1,0 +1,434 @@
+slug: hr
+name: HR and Behavioral Interview
+short_name: HR
+position: 10
+description: >
+  How to answer the questions every interview ends with. Each topic gives a structure, what the
+  interviewer is listening for, mistakes to avoid and a sample answer. The samples show the shape of a
+  good answer; replace every detail with your own true experience.
+topics:
+  - title: Tell Me About Yourself
+    kind: behavioral
+    difficulty: Easy
+    overview: >
+      Usually the first question. A 60-90 second pitch that connects who you are, what you've done and why
+      you're a fit for this role.
+    explanation: |
+      **Structure (present → past → future)**:
+      1. **Present**: who you are now (final-year CSE student, focus area).
+      2. **Past**: 2-3 highlights that prove it: a project, an internship, an achievement, each with a
+         concrete result.
+      3. **Future**: why this role and company is the next step.
+
+      **They listen for**: communication, relevance to the role, a hook for follow-up questions.
+
+      **Avoid**: reciting your resume line by line, personal life history, starting with your school
+      marks, going past two minutes, memorised-sounding delivery.
+
+      Tailor it per company: lead with the experience most relevant to the job description.
+    concepts:
+      - Present, past, future structure
+      - 60-90 seconds
+      - Two or three concrete highlights with results
+      - End with why this role
+      - Plant hooks you want to be asked about
+    questions:
+      - q: Tell me about yourself.
+        difficulty: Easy
+        answer: |
+          **Structure**: current identity → 2-3 proof points with outcomes → why this role.
+
+          **Sample answer (adapt with your own details)**:
+          "I'm a final-year computer science student at [college], focused on backend development. Last
+          summer I interned at [company], where I built a REST API in FastAPI for their internal reporting
+          tool and cut report generation time from about a minute to a few seconds by adding caching and
+          fixing slow queries. I also built [project], a [one-line description], which taught me
+          [specific skill]. I enjoy designing clean APIs and making systems fast, which is why I'm excited
+          about this backend role at [company], especially your work on [something specific about them]."
+        follow_ups:
+          - What did you personally build in that internship?
+          - Why backend rather than frontend?
+      - q: Walk me through your resume.
+        difficulty: Easy
+        answer: |
+          Same structure, slightly longer and chronological, still selective. Spend most time on the 2-3
+          items most relevant to the role, explain transitions ("after the internship I wanted to go deeper
+          into databases, so I..."), and stop around two minutes so the interviewer can choose what to
+          explore.
+        follow_ups:
+          - Which item on your resume are you most proud of, and why?
+
+  - title: Why Should We Hire You?
+    kind: behavioral
+    difficulty: Easy
+    overview: >
+      Your chance to connect your strengths directly to the job's needs, with evidence.
+    explanation: |
+      **Formula**: their need → your matching skill → proof → what you'll bring.
+
+      Read the job description and pick 2-3 requirements. For each, give evidence from projects,
+      internships or achievements. Close with attitude: learning speed, ownership, reliability.
+
+      **Avoid**: generic claims ("I'm hardworking and passionate") without proof, comparing yourself with
+      other candidates, sounding desperate or arrogant.
+    concepts:
+      - Map strengths to the job description
+      - Evidence over adjectives
+      - Two or three points, not ten
+      - Confident, not arrogant
+    questions:
+      - q: Why should we hire you?
+        difficulty: Easy
+        answer: |
+          **Structure**: name 2-3 things the role needs, prove each with an example, close with what you'll
+          contribute.
+
+          **Sample answer (adapt with your own details)**:
+          "This role needs someone who can build reliable backend services and learn the codebase quickly.
+          In my internship I shipped two production API endpoints within my first month, with tests, and
+          they're still in use. On my [project] I handled authentication, database design and deployment
+          end to end, so I'm comfortable owning a feature from design to production. I also pick things up
+          fast: I learned Docker and PostgreSQL indexing for that project in a couple of weeks. I'd bring
+          that ownership and a habit of measuring before optimising."
+        follow_ups:
+          - What would you do in your first 30 days here?
+      - q: What makes you different from other candidates?
+        difficulty: Medium
+        answer: |
+          Don't talk about other candidates; talk about your specific combination. Pick something genuinely
+          distinctive and true: a rare mix of skills (ML + backend), an unusual depth (you contributed to an
+          open-source project), or a proven trait with evidence (you led a hackathon team to a win). Then tie
+          it to the role.
+        follow_ups:
+          - Give an example that demonstrates that quality.
+
+  - title: Why Do You Want to Join Our Company?
+    kind: behavioral
+    difficulty: Easy
+    overview: >
+      Tests whether you've researched the company and whether your motivation will last beyond the offer.
+    explanation: |
+      **Research before the interview**: products, customers, engineering blog, tech stack, recent news,
+      values, the team you'd join.
+
+      **Structure**: something specific about them → why it matters to you → how it fits your skills and
+      goals.
+
+      **Avoid**: salary, brand name only, "it's a great company", anything you could say about every
+      employer, or facts you can't back up.
+    concepts:
+      - Specific research
+      - Connect company to your goals
+      - Genuine motivation
+      - Avoid generic praise and money
+    questions:
+      - q: Why do you want to join our company?
+        difficulty: Easy
+        answer: |
+          **Structure**: specific fact about the company → why it excites you → how your skills fit.
+
+          **Sample answer (adapt with your own research)**:
+          "I've used [product] myself and was impressed by how fast it handles [feature]. Your engineering
+          blog post on [topic] explained how you [technical approach], and that's exactly the kind of
+          problem I want to work on. I also like that new engineers here ship to production early, because
+          I learn best by building. With my experience in [relevant skill], I think I can contribute quickly
+          while growing in [area]."
+        follow_ups:
+          - Which of our products would you like to work on?
+          - Who do you think our competitors are?
+      - q: Where else are you interviewing?
+        difficulty: Medium
+        answer: |
+          Be honest but brief, without naming companies unless you're comfortable. Show consistency: "I'm
+          interviewing for backend roles at a few product companies. This one stands out because of
+          [specific reason]." If you have a deadline from another offer, it's fine to mention it politely.
+        follow_ups:
+          - If you got both offers, how would you decide?
+
+  - title: Strengths and Weaknesses
+    kind: behavioral
+    difficulty: Medium
+    overview: >
+      Tests self-awareness: a real strength with evidence, and a real weakness with what you're doing about
+      it.
+    explanation: |
+      **Strength**: pick one relevant to the role, give an example, and its impact.
+
+      **Weakness**: pick something real but not fatal for the role, show you've noticed it, and describe
+      concrete steps and progress. Good candidates: public speaking, saying yes to too much, spending too
+      long polishing, delegating, a technical gap you're actively closing.
+
+      **Avoid**: fake weaknesses ("I'm a perfectionist", "I work too hard"), weaknesses that disqualify you
+      (a backend candidate who "doesn't like debugging"), or no improvement plan.
+    concepts:
+      - Relevant strength with evidence
+      - Real, non-fatal weakness
+      - Show the improvement plan and progress
+      - Avoid clichés
+    questions:
+      - q: What are your strengths?
+        difficulty: Easy
+        answer: |
+          **Structure**: strength → example → result.
+
+          **Sample answer (adapt with your own details)**:
+          "My biggest strength is debugging systematically. In my internship, our API's response times
+          spiked every morning. Instead of guessing, I added timing logs, found a report query doing a full
+          table scan when cache entries expired together, and fixed it with an index and staggered cache
+          expiry. Response times went back to normal and the team adopted the logging approach."
+        follow_ups:
+          - Tell me about a time that strength didn't help.
+      - q: What is your greatest weakness?
+        difficulty: Medium
+        answer: |
+          **Structure**: honest weakness → impact → steps you're taking → evidence of progress.
+
+          **Sample answer (adapt with your own details)**:
+          "I used to hesitate to ask for help, and would spend hours stuck on something a teammate could
+          clarify in minutes. During my internship that delayed a task by a day. Now I timebox: if I'm stuck
+          for 30-45 minutes after trying the obvious things, I write down what I've tried and ask. It has
+          made me faster, and my questions are more specific because of the notes."
+        follow_ups:
+          - How do you know you've improved?
+
+  - title: Explain a Challenging Situation
+    kind: behavioral
+    difficulty: Medium
+    overview: >
+      Behavioral questions ("Tell me about a time...") are answered with the STAR method using a real,
+      specific story.
+    explanation: |
+      **STAR**:
+      - **Situation**: brief context (1-2 sentences).
+      - **Task**: your responsibility or the goal.
+      - **Action**: what **you** did, step by step (most of the answer; say "I", not just "we").
+      - **Result**: the outcome with numbers if possible, and what you learned.
+
+      Prepare 5-6 stories that cover: a technical challenge, a failure, a conflict, leadership,
+      a tight deadline, learning something fast. One story can answer several questions.
+
+      **Avoid**: hypothetical answers ("I would..."), blaming others, stories with no clear action of
+      yours, or no result.
+    concepts:
+      - STAR method
+      - Focus on your actions
+      - Quantified results
+      - A bank of reusable stories
+      - Lessons learned
+    questions:
+      - q: Tell me about a challenging situation you faced and how you handled it.
+        difficulty: Medium
+        answer: |
+          **Structure**: STAR, with most time on Action.
+
+          **Sample answer (adapt with your own story)**:
+          "**S**: Two days before our final-year project demo, our app started crashing when more than a few
+          users logged in. **T**: I owned the backend, so fixing it was on me. **A**: I reproduced it with a
+          small load test, saw database connection errors, and found each request opened a new connection
+          and never closed it. I switched to a connection pool, added a test that simulated 50 concurrent
+          users, and documented the fix for the team. **R**: The demo ran with the whole class using the app
+          at once without errors, and I learned to load-test before deadlines rather than after."
+        follow_ups:
+          - What would you do differently now?
+      - q: Tell me about a time you failed.
+        difficulty: Medium
+        answer: |
+          Pick a real failure with stakes, own it without excuses, and spend most of the answer on what you
+          learned and changed. Example structure: "I underestimated a feature, missed a sprint deadline, and
+          the team had to cut scope. I hadn't broken the work down or flagged risk early. Since then I split
+          tasks into half-day pieces and raise risks at the first sign of slippage; in my next project we
+          delivered on time."
+        follow_ups:
+          - How did your team react?
+
+  - title: Teamwork and Conflict Management
+    kind: behavioral
+    difficulty: Medium
+    overview: >
+      Shows how you collaborate, disagree constructively and help a team succeed.
+    explanation: |
+      For conflict stories, show that you:
+      - focused on the problem, not the person;
+      - listened to understand the other view;
+      - used data or experiments to decide;
+      - escalated appropriately if needed;
+      - preserved the relationship.
+
+      For teamwork stories, show your specific contribution and how you helped others (unblocking,
+      reviewing, documenting).
+
+      **Avoid**: stories where you were simply right and the other person wrong, gossip, or conflicts you
+      avoided entirely.
+    concepts:
+      - Disagree on ideas, respect people
+      - Listen first
+      - Decide with data
+      - Commit once decided
+      - Show your contribution to the team
+    questions:
+      - q: Tell me about a time you had a conflict with a teammate.
+        difficulty: Medium
+        answer: |
+          **Structure**: STAR, focusing on how you resolved it.
+
+          **Sample answer (adapt with your own story)**:
+          "**S**: In a hackathon, a teammate wanted to use MongoDB and I wanted PostgreSQL. **T**: We had to
+          decide in an hour without derailing the team. **A**: I asked what problem they wanted MongoDB to
+          solve; it was flexibility for changing fields. I suggested PostgreSQL with a JSONB column for those
+          fields, which gave us flexibility plus the joins our leaderboard needed. We wrote both options in
+          five minutes on the whiteboard and agreed. **R**: We shipped on time, and the teammate later used
+          the JSONB pattern in another project. I learned that asking 'what problem are we solving?' ends
+          most technical disagreements."
+        follow_ups:
+          - What if you couldn't reach agreement?
+      - q: Describe your role in a team project.
+        difficulty: Easy
+        answer: |
+          Name the project and team size, your specific responsibilities, one concrete contribution with
+          impact, and how you worked with others (code reviews, splitting work, helping someone blocked).
+          Be accurate about what was yours versus the team's.
+        follow_ups:
+          - How did you divide work in the team?
+
+  - title: Career Goals
+    kind: behavioral
+    difficulty: Easy
+    overview: >
+      "Where do you see yourself in five years?" checks ambition, realism, and whether the role fits your
+      path.
+    explanation: |
+      Show a direction rather than a title: deepen skills in an area relevant to the role, take on more
+      ownership, mentor others. Connect it to growth available at this company.
+
+      **Avoid**: "your job", "starting my own company next year" (signals leaving), "I don't know", or
+      goals unrelated to the role (an MBA in marketing for an SDE role).
+    concepts:
+      - Direction over titles
+      - Aligned with the role
+      - Realistic and ambitious
+      - Growth within the company
+    questions:
+      - q: Where do you see yourself in five years?
+        difficulty: Easy
+        answer: |
+          **Structure**: near-term (learn and deliver) → medium-term (ownership, depth) → how this role helps.
+
+          **Sample answer (adapt to your goals)**:
+          "In the first couple of years I want to become a strong backend engineer here: shipping reliable
+          features and learning how large systems are designed and operated. By five years I'd like to own
+          the design of significant components, mentor newer engineers, and be someone the team relies on
+          for performance and reliability work. This role is a great start because I'd be working on
+          [system] from day one."
+        follow_ups:
+          - What skills will you need to get there?
+      - q: Are you planning to pursue higher studies?
+        difficulty: Medium
+        answer: |
+          Answer honestly. If you have no immediate plans, say you want to build industry experience and
+          would consider part-time or company-supported learning later. If you do plan to, be transparent
+          about timing; companies care most that you're committed for a reasonable period and won't leave
+          right after training.
+        follow_ups:
+          - What would make you stay at a company long term?
+
+  - title: Internship Experience
+    kind: behavioral
+    difficulty: Medium
+    overview: >
+      Interviewers dig into internships to check what you actually did, how deeply you understood it, and
+      how you worked in a real team.
+    explanation: |
+      Be ready to explain:
+      - the company/team and the problem they had;
+      - **your** tasks and deliverables (not the team's);
+      - the architecture and tech stack, and why it was used;
+      - one technical challenge in depth;
+      - impact (numbers if possible: latency, time saved, users);
+      - what you learned and what you'd improve.
+
+      Interviewers will push on any claim on your resume, so only list what you can explain in depth.
+      Respect confidentiality: describe architecture and problems without sharing secrets.
+    concepts:
+      - Your contribution vs the team's
+      - Architecture and why
+      - One deep technical story
+      - Measurable impact
+      - Confidentiality
+    questions:
+      - q: Tell me about your internship. What did you work on?
+        difficulty: Medium
+        answer: |
+          **Structure**: context → your responsibility → what you built and how → result → learning.
+
+          **Sample answer (adapt with your own internship)**:
+          "I interned with the payments team at [company], which needed better visibility into failed
+          transactions. I built an internal service that consumed payment events, classified failures by
+          reason, and exposed them through an API and a small dashboard. I used FastAPI and PostgreSQL, wrote
+          the event consumer, designed the tables and indexes, and added tests. The support team used it to
+          cut the time to diagnose a failed payment from about 20 minutes to under 5. I learned a lot about
+          idempotent event processing and code reviews in a professional team."
+        follow_ups:
+          - What would you change if you had another month?
+          - How did you test it?
+      - q: What was the hardest problem you solved during your internship?
+        difficulty: Medium
+        answer: |
+          Use STAR with technical depth: what made it hard, the options you considered, the trade-offs, how
+          you verified the fix, and who you asked for help. Interviewers will follow up on details, so
+          choose a problem you understand thoroughly.
+        follow_ups:
+          - What alternatives did you consider and reject?
+
+  - title: Project-Related Behavioral Questions
+    kind: behavioral
+    difficulty: Medium
+    overview: >
+      Questions about your projects test ownership, decision-making and depth: why you built it this way,
+      what went wrong, what you'd change.
+    explanation: |
+      For each project on your resume, prepare:
+      - a 30-second description (problem, users, what it does);
+      - the architecture diagram you could draw from memory;
+      - why each technology was chosen (and an alternative you rejected);
+      - your exact contribution in team projects;
+      - one bug or challenge and how you solved it;
+      - limitations, scaling plan, and what you'd improve;
+      - numbers: users, data size, response times, accuracy.
+
+      If something on your resume was copied from a tutorial, say what you extended or changed. Never
+      claim work you can't explain.
+    concepts:
+      - Problem, users, solution
+      - Technology choices with reasons
+      - Honest scope of your contribution
+      - Challenges and fixes
+      - Limitations and improvements
+    questions:
+      - q: Explain your best project from start to finish.
+        difficulty: Medium
+        answer: |
+          **Structure**: problem and users → solution and key features → architecture → your role → one
+          challenge → results → what's next.
+
+          Keep the first pass to about two minutes, then let the interviewer choose where to go deeper.
+          Draw the architecture if there's a whiteboard or shared screen.
+        follow_ups:
+          - Why did you choose this tech stack?
+          - How would it handle 100 times more users?
+      - q: What would you do differently if you rebuilt your project today?
+        difficulty: Medium
+        answer: |
+          Shows maturity. Name 2-3 specific improvements with reasons: better data modelling, tests from the
+          start, proper authentication, background jobs for slow tasks, monitoring, simpler architecture.
+          Avoid "nothing" and avoid trashing the project; frame it as what you've learned since.
+        follow_ups:
+          - Which of these would you prioritise and why?
+      - q: Tell me about a technical decision you made in a project and its trade-offs.
+        difficulty: Hard
+        answer: |
+          Pick a real decision (SQL vs NoSQL, REST vs WebSockets, monolith vs services, which library). State
+          the options, the criteria you used (team skills, deadlines, data shape, scale), what you chose, what
+          you gave up, and whether you'd make the same call now. Interviewers value clear reasoning more than
+          the "right" answer.
+        follow_ups:
+          - What evidence would make you change that decision?

@@ -1,0 +1,941 @@
+slug: system-design
+name: System Design
+short_name: System Design
+position: 9
+description: >
+  Entry-level system design: the building blocks (load balancers, caches, queues, replication,
+  sharding) and how to combine them in a structured interview answer, with six worked case studies.
+topics:
+  - title: HLD vs LLD
+    difficulty: Easy
+    overview: >
+      High-level design describes the system's components and how they interact; low-level design
+      describes classes, interfaces, data models and algorithms inside a component.
+    explanation: |
+      **HLD**: architecture diagram (clients, load balancer, services, databases, caches, queues), data flow,
+      technology choices, scaling and availability strategy, APIs between components.
+
+      **LLD**: class diagrams, design patterns, method signatures, database schemas with columns and
+      indexes, sequence diagrams for specific flows, error handling.
+
+      Freshers are often asked LLD-style questions (design a parking lot, library system) and simple HLD
+      questions (URL shortener). A structured interview answer:
+      1. Clarify requirements (functional and non-functional).
+      2. Estimate scale (users, requests/second, storage).
+      3. Define APIs.
+      4. Design the data model.
+      5. Draw the high-level architecture.
+      6. Deep-dive into one or two components; discuss bottlenecks and trade-offs.
+    concepts:
+      - HLD covers components and interactions
+      - LLD covers classes, schemas and algorithms
+      - A repeatable answer framework
+      - Back-of-the-envelope estimation
+      - Trade-offs over perfect answers
+    questions:
+      - q: What is the difference between HLD and LLD?
+        difficulty: Easy
+        answer: |
+          HLD is the bird's-eye view: which services, databases, caches and queues exist, how requests flow,
+          and how the system scales and stays available. LLD zooms into one component: classes and their
+          relationships, interfaces, database tables and indexes, and the logic of specific operations. HLD
+          answers "what are the pieces?"; LLD answers "how is each piece built?"
+        follow_ups:
+          - Which documents or diagrams would you produce for each?
+      - q: How do you approach a system design interview question?
+        difficulty: Medium
+        answer: |
+          Don't jump to a diagram. Clarify scope and requirements, agree on scale with rough numbers, define
+          the core APIs and data model, sketch a simple working design, then evolve it: identify bottlenecks
+          (database, hot keys, single points of failure) and add caching, replication, sharding or queues
+          with explicit trade-offs. Keep talking through your reasoning and check in with the interviewer.
+        follow_ups:
+          - Estimate storage for 10 million users posting one 1 KB message per day for a year.
+
+  - title: Functional Requirements
+    difficulty: Easy
+    overview: >
+      Functional requirements define what the system must do: the features and behaviours users rely on.
+    explanation: |
+      They are usually phrased as user actions: "users can shorten a URL", "users can follow other users",
+      "users get notified when an order ships".
+
+      In an interview, list 3-5 core features, confirm them, and explicitly put others **out of scope**
+      (analytics, admin tools) so the design stays focused. Each functional requirement should map to an
+      API and to data in your model.
+    concepts:
+      - Features phrased as user actions
+      - Prioritise core features
+      - State what's out of scope
+      - Map requirements to APIs and data
+    questions:
+      - q: What are functional requirements? Give examples for a food ordering app.
+        difficulty: Easy
+        answer: |
+          They specify behaviour. For food ordering: browse restaurants near a location, view menus, add items
+          to a cart, place and pay for an order, track order status, rate the order. Restaurants accept or
+          reject orders; delivery partners update location. Out of scope for a first pass: promotions,
+          recommendations, admin dashboards.
+        follow_ups:
+          - Which of these features would you build first and why?
+      - q: Why should you clarify requirements before designing?
+        difficulty: Easy
+        answer: |
+          The same name ("design a chat app") can mean one-to-one text chat for 1,000 users or group video
+          for 100 million. Requirements decide the data model, protocols and scaling strategy. Clarifying
+          prevents over-engineering and shows the interviewer you think like an engineer who builds what
+          users need.
+        follow_ups:
+          - What questions would you ask before designing a notification system?
+
+  - title: Non-functional Requirements
+    difficulty: Medium
+    overview: >
+      Non-functional requirements define how well the system must work: scale, latency, availability,
+      consistency, durability, security and cost.
+    explanation: |
+      Common NFRs:
+      - **Scalability**: e.g. 10 million daily users, 5,000 requests/second at peak.
+      - **Latency**: p99 under 200 ms for reads.
+      - **Availability**: 99.9% (about 8.8 hours of downtime a year) or 99.99% (about 53 minutes).
+      - **Consistency**: strong for payments, eventual for likes and feeds.
+      - **Durability**: no data loss once acknowledged.
+      - **Security and privacy**, **cost**, **maintainability**.
+
+      NFRs drive architecture: a 99.99% target forces redundancy across zones; strong consistency limits how
+      freely you replicate; low latency suggests caching and CDNs.
+    concepts:
+      - Scalability, latency, availability
+      - Consistency vs availability trade-off
+      - Durability
+      - SLAs, SLOs and nines
+      - Percentile latency (p50, p99)
+    questions:
+      - q: What is the difference between functional and non-functional requirements?
+        difficulty: Easy
+        answer: |
+          Functional requirements describe what the system does (users can upload photos). Non-functional
+          requirements describe qualities: how fast, how reliable, how scalable, how secure (uploads complete
+          within 2 seconds for 99% of users; service available 99.9% of the time). NFRs usually shape the
+          architecture more than features do.
+        follow_ups:
+          - Which NFRs matter most for a payment system vs a social feed?
+      - q: What does 99.9% availability mean in practice?
+        difficulty: Medium
+        answer: |
+          The service may be unavailable for at most 0.1% of the time: about 43 minutes per month or 8.8 hours
+          per year. 99.99% allows about 4.3 minutes per month. Each extra nine requires removing single points
+          of failure, redundancy across zones or regions, automated failover and careful deployments.
+          Availability of dependent components multiplies: two 99.9% services in series give about 99.8%.
+        follow_ups:
+          - Why is p99 latency more useful than average latency?
+
+  - title: Scalability
+    difficulty: Medium
+    overview: >
+      Scalability is the ability to handle more load by adding resources, either by making machines bigger
+      or by adding more machines.
+    explanation: |
+      **Vertical scaling** (scale up): bigger CPU/RAM. Simple, no code changes, but has a ceiling, gets
+      expensive, and remains a single point of failure.
+
+      **Horizontal scaling** (scale out): more machines behind a load balancer. Near-unlimited, fault
+      tolerant, but needs **stateless** app servers and distributed data techniques.
+
+      Typical scaling path for a web app:
+      1. Single server → separate database server.
+      2. Multiple stateless app servers behind a load balancer.
+      3. Cache (Redis) and CDN for static content.
+      4. Database read replicas.
+      5. Queues for async work.
+      6. Sharding / partitioning data; splitting services.
+    concepts:
+      - Vertical vs horizontal scaling
+      - Stateless services
+      - Read replicas and caching
+      - Partitioning data
+      - Identify the bottleneck first
+    questions:
+      - q: What is the difference between vertical and horizontal scaling?
+        difficulty: Easy
+        answer: |
+          Vertical scaling adds power to one machine: easy but limited and still a single point of failure.
+          Horizontal scaling adds more machines and distributes load: scales further and survives machine
+          failures, but requires stateless services, load balancing and handling distributed data.
+        follow_ups:
+          - Why are databases harder to scale horizontally than app servers?
+      - q: Your app is slow as traffic grows. How would you scale it step by step?
+        difficulty: Medium
+        answer: |
+          Measure first to find the bottleneck. Then: make app servers stateless and add more behind a load
+          balancer; add indexes and fix slow queries; cache hot reads in Redis and static assets on a CDN; add
+          read replicas for read-heavy load; move slow work to background queues; and only then partition
+          (shard) the database or split services for the parts that still don't fit.
+        follow_ups:
+          - Which metrics would you look at to find the bottleneck?
+
+  - title: Availability
+    difficulty: Medium
+    overview: >
+      Availability is the share of time a system is operational and serving requests; it's achieved by
+      removing single points of failure through redundancy and failover.
+    explanation: |
+      Techniques:
+      - **Redundancy**: multiple instances of every component, across availability zones.
+      - **Failover**: active-passive (standby takes over) or active-active (all serve traffic).
+      - **Health checks** and automatic replacement of failed instances.
+      - **Replication** of data with automatic leader election.
+      - **Graceful degradation**: if recommendations fail, still show the page.
+      - **Timeouts, retries, circuit breakers** to stop failures cascading.
+      - **Safe deployments**: rolling, blue-green or canary releases with quick rollback.
+
+      Availability vs consistency: during a network partition you can't have both (CAP).
+    concepts:
+      - Single points of failure
+      - Active-active vs active-passive
+      - Multi-zone and multi-region
+      - Graceful degradation
+      - Blue-green and canary deployments
+    questions:
+      - q: How do you design a highly available system?
+        difficulty: Medium
+        answer: |
+          Remove single points of failure: run several app instances behind redundant load balancers, spread
+          across availability zones; replicate the database with automatic failover; keep backups; use health
+          checks and autoscaling; isolate failures with timeouts and circuit breakers; degrade gracefully when
+          non-critical dependencies fail; and deploy with canaries or blue-green so bad releases roll back
+          quickly.
+        follow_ups:
+          - What is the difference between active-active and active-passive failover?
+      - q: What is a single point of failure? Give examples.
+        difficulty: Easy
+        answer: |
+          A component whose failure takes down the whole system: one database server without a replica, one
+          load balancer, one region, a single cache that every request depends on, or even one engineer who
+          knows the deploy process. Remove them with redundancy and failover.
+        follow_ups:
+          - Is your DNS provider a single point of failure?
+
+  - title: Load Balancing
+    difficulty: Easy
+    overview: >
+      Load balancers distribute requests across servers, enabling horizontal scaling and hiding failed
+      instances.
+    explanation: |
+      Placement: between clients and web servers, and often between internal service tiers.
+
+      Algorithms: round robin, weighted, least connections, least response time, IP/consistent hashing.
+
+      Functions beyond distribution: health checks, TLS termination, routing by path/host (layer 7),
+      connection draining during deploys, rate limiting.
+
+      Load balancers themselves must be redundant (pairs with a floating IP, or managed cloud LBs).
+      DNS-based and anycast routing distribute traffic across regions.
+    concepts:
+      - Layer 4 vs layer 7
+      - Algorithms
+      - Health checks
+      - TLS termination
+      - Global load balancing
+    questions:
+      - q: Where would you place load balancers in a web application?
+        difficulty: Easy
+        answer: |
+          In front of the web/API servers (public entry point, TLS termination), and between internal tiers
+          (API servers to internal services). Databases are usually reached via a primary endpoint plus a
+          replica endpoint or a proxy (PgBouncer, ProxySQL) rather than a generic load balancer. Across
+          regions, use DNS-based or anycast global load balancing.
+        follow_ups:
+          - How does a load balancer know a server is unhealthy?
+      - q: How does consistent hashing help when servers are added or removed?
+        difficulty: Hard
+        answer: |
+          With `hash(key) % N`, changing N remaps almost every key, causing massive cache misses. Consistent
+          hashing places servers and keys on a ring; each key goes to the next server clockwise. Adding or
+          removing a server only moves the keys in its segment (about 1/N of them). Virtual nodes (many points
+          per server) even out the distribution.
+        follow_ups:
+          - Why are virtual nodes needed?
+
+  - title: Caching
+    difficulty: Medium
+    overview: >
+      Caches keep frequently used data in fast storage close to where it's needed, cutting latency and
+      database load.
+    explanation: |
+      **Where**: client/browser, CDN (static files, images, even API responses), application cache
+      (Redis/Memcached), database query cache.
+
+      **What to cache**: read-heavy data that changes rarely (product details, user profiles, rendered
+      pages, computed feeds). Avoid caching rapidly changing or highly sensitive data unless keyed and
+      expired carefully.
+
+      **Strategies**: cache-aside, read-through, write-through, write-behind. **Invalidation**: TTL,
+      explicit delete on write, event-driven invalidation. **Eviction**: LRU, LFU.
+
+      **Issues**: stale reads, stampedes, hot keys, cold starts after restarts, cache and DB inconsistency.
+    concepts:
+      - CDN vs application cache
+      - Cache-aside and write-through
+      - TTL and invalidation
+      - Eviction policies
+      - Hot keys and stampedes
+    questions:
+      - q: Where can you add caching in a typical web architecture?
+        difficulty: Easy
+        answer: |
+          Browser caching via HTTP headers; a CDN for static assets and cacheable pages; a reverse-proxy cache
+          (Nginx/Varnish); an application cache like Redis for query results and sessions; in-process memory
+          caches for tiny hot data; and the database's own buffer cache. Each layer closer to the user saves
+          more work but is harder to invalidate.
+        follow_ups:
+          - How do you invalidate content cached on a CDN?
+      - q: How do you keep a cache consistent with the database?
+        difficulty: Hard
+        answer: |
+          Common approach: update the database, then delete the cache key (not update it), so the next read
+          repopulates from the source of truth; add TTLs as a safety net. Race conditions can still leave
+          stale data briefly, so for strict needs use short TTLs, versioned keys, or change-data-capture
+          events (Debezium) to invalidate reliably. Accept that caches give eventual consistency.
+        follow_ups:
+          - Why is "update cache then database" risky?
+
+  - title: Database Design
+    difficulty: Medium
+    overview: >
+      Choosing the right database and modelling data around the queries the system must serve.
+    explanation: |
+      Steps:
+      1. List entities and relationships (users, orders, order_items, products).
+      2. List the main **queries** and their frequency (read/write ratio).
+      3. Choose storage: relational for structured, related, transactional data; key-value for simple
+         lookups at scale; document for flexible aggregates; wide-column for huge write volumes; search
+         engines for full-text; object storage (S3) for files.
+      4. Define tables, keys, indexes and constraints; normalise, then denormalise for hot reads.
+      5. Plan growth: partitioning keys, archiving, replication.
+
+      Store files in object storage and keep only metadata and URLs in the database.
+    concepts:
+      - Model around access patterns
+      - SQL vs NoSQL choice
+      - Indexes for the main queries
+      - Object storage for blobs
+      - Choosing partition keys early
+    questions:
+      - q: How do you choose between SQL and NoSQL in a design?
+        difficulty: Medium
+        answer: |
+          Choose SQL when data is relational, you need transactions and constraints, and queries are varied
+          (orders, payments, inventory). Choose NoSQL when access is by key or a known pattern at very high
+          scale, the schema is flexible, or you need easy horizontal partitioning (sessions, activity feeds,
+          chat messages in Cassandra). Many systems use both, each for what it does best.
+        follow_ups:
+          - Would you store chat messages in PostgreSQL or Cassandra? Why?
+      - q: Design the tables for an e-commerce order system.
+        difficulty: Medium
+        answer: |
+          `users(id, email, name)`, `products(id, name, price, stock)`, `orders(id, user_id, status,
+          total, created_at)`, `order_items(order_id, product_id, quantity, unit_price)`,
+          `payments(id, order_id, provider_ref, status, amount)`, `addresses(id, user_id, ...)`.
+          Store `unit_price` on `order_items` because product prices change later. Index `orders(user_id,
+          created_at)` for order history and `payments(order_id)`.
+        follow_ups:
+          - How do you prevent overselling stock under concurrent orders?
+
+  - title: Monolithic vs Microservices
+    difficulty: Medium
+    overview: >
+      A monolith deploys the whole application as one unit; microservices split it into independently
+      deployable services.
+    explanation: |
+      **Monolith**: one codebase, one deployment, in-process calls, one database. Simple to develop, test,
+      debug and deploy at small scale. Problems appear with large teams (merge conflicts, slow builds) and
+      uneven scaling needs.
+
+      **Microservices**: services per business capability, each with its own data, communicating over the
+      network. Independent scaling and deployment, team autonomy; but distributed-system complexity.
+
+      **Modular monolith**: one deployment with strong internal module boundaries; a good default that can
+      later be split along those boundaries.
+    concepts:
+      - Deployment unit
+      - In-process vs network calls
+      - Team and scaling boundaries
+      - Modular monolith
+      - Migrating with the strangler fig pattern
+    questions:
+      - q: When would you choose a monolith over microservices?
+        difficulty: Medium
+        answer: |
+          For a new product, a small team, or unclear domain boundaries: a monolith is faster to build, easier
+          to test and cheaper to run. Move to microservices when specific parts need independent scaling,
+          different release cycles, or separate teams, and when you have the operational maturity (CI/CD,
+          monitoring, tracing) to run them.
+        follow_ups:
+          - What is the strangler fig pattern?
+      - q: How do microservices communicate?
+        difficulty: Medium
+        answer: |
+          Synchronously through REST or gRPC (simple, but callers depend on the callee being up and fast), or
+          asynchronously through events and message queues (Kafka, RabbitMQ), which decouples services in
+          time and absorbs spikes at the cost of eventual consistency. An API gateway exposes services to
+          clients; service discovery helps services find each other.
+        follow_ups:
+          - When would gRPC be better than REST between services?
+
+  - title: API Design
+    difficulty: Medium
+    overview: >
+      In system design, APIs define the contract between clients and services; designing them early makes
+      the data model and components clearer.
+    explanation: |
+      For each core requirement, define endpoint, method, request, response and errors. Consider:
+      - **Pagination** for lists (cursor-based for feeds).
+      - **Idempotency** for retries (payments, orders).
+      - **Authentication** and rate limits.
+      - **Versioning**.
+      - **Protocol choice**: REST (public APIs, simplicity), GraphQL (flexible client-driven queries, many
+        client types), gRPC (fast internal service calls, streaming), WebSockets (real-time).
+    concepts:
+      - Contracts per requirement
+      - REST vs GraphQL vs gRPC vs WebSockets
+      - Pagination and idempotency
+      - Backward compatibility
+    questions:
+      - q: When would you use GraphQL instead of REST?
+        difficulty: Medium
+        answer: |
+          When many clients (web, iOS, Android) need different shapes of the same data and you want to avoid
+          over-fetching and multiple round trips: the client asks for exactly the fields it needs in one
+          query. Costs: caching is harder than with REST's URLs, query complexity must be limited to prevent
+          expensive requests, and N+1 resolution needs batching (DataLoader).
+        follow_ups:
+          - How would you protect a GraphQL API from very expensive queries?
+      - q: Why define APIs before drawing the architecture?
+        difficulty: Easy
+        answer: |
+          APIs force you to make requirements concrete (inputs, outputs, errors), reveal which data must be
+          stored and queried, and define clear boundaries between clients and services. Components and the
+          data model then follow from what the APIs need.
+        follow_ups:
+          - What does a good error response look like?
+
+  - title: Message Queues
+    difficulty: Medium
+    overview: >
+      Message queues let services communicate asynchronously: producers send messages, consumers process
+      them later, decoupling the two in time and load.
+    explanation: |
+      **Benefits**: absorb traffic spikes (buffer), decouple services, retry failed work, fan out events to
+      many consumers.
+
+      **Models**:
+      - **Point-to-point queue**: each message processed by one consumer (task queues; RabbitMQ, SQS).
+      - **Publish/subscribe**: each subscriber group gets every message (Kafka topics, SNS).
+
+      **Delivery semantics**: at-most-once, at-least-once (most common; consumers must be idempotent),
+      exactly-once (expensive, limited).
+
+      **Kafka** is a distributed log: messages persist, consumers track offsets, partitions give ordering
+      per key and parallelism. **RabbitMQ** is a broker with flexible routing and per-message acks.
+    concepts:
+      - Producer, broker, consumer
+      - Queue vs pub/sub
+      - Delivery guarantees
+      - Idempotent consumers
+      - Kafka partitions and ordering
+    questions:
+      - q: Why use a message queue? Give an example.
+        difficulty: Easy
+        answer: |
+          To decouple and buffer work. When an order is placed, the order service publishes `OrderPlaced`;
+          email, inventory, analytics and delivery services consume it independently. If the email service
+          is down, messages wait in the queue instead of failing the order, and spikes are smoothed because
+          consumers process at their own pace.
+        follow_ups:
+          - What happens if a consumer keeps failing on one message?
+      - q: What is the difference between Kafka and RabbitMQ?
+        difficulty: Hard
+        answer: |
+          Kafka is a durable, partitioned log: messages are retained for a period, consumers read by offset
+          and can replay, ordering is per partition, and it handles very high throughput for event streaming.
+          RabbitMQ is a traditional broker: messages are routed to queues via exchanges and removed when
+          acknowledged; it offers flexible routing, priorities and per-message acknowledgements, suited to
+          task queues. Choose Kafka for event streams and replay, RabbitMQ for work distribution and routing.
+        follow_ups:
+          - How does Kafka preserve the order of events for one user?
+
+  - title: Database Replication
+    difficulty: Medium
+    overview: >
+      Replication keeps copies of data on multiple servers for availability, read scaling and disaster
+      recovery.
+    explanation: |
+      **Leader-follower (primary-replica)**: writes go to the leader, which streams changes to followers;
+      reads can go to followers. Simple and common (PostgreSQL streaming replication, MySQL).
+
+      **Synchronous** replication waits for a follower to confirm before acknowledging a write (no data loss
+      on failover, higher latency). **Asynchronous** doesn't wait (fast, but recent writes can be lost and
+      followers lag).
+
+      **Replication lag** causes stale reads: a user updates their profile and then reads old data from a
+      replica. Fix with **read-your-writes** (route that user's reads to the leader for a while).
+
+      **Multi-leader** and **leaderless** (Cassandra, DynamoDB with quorums) allow writes in several places
+      but need conflict resolution.
+    concepts:
+      - Leader-follower replication
+      - Sync vs async replication
+      - Replication lag and read-your-writes
+      - Failover and leader election
+      - Multi-leader and quorum systems
+    questions:
+      - q: What is database replication and why is it used?
+        difficulty: Easy
+        answer: |
+          Keeping copies of the same data on multiple machines. It improves availability (a replica can take
+          over if the primary fails), scales reads (queries spread across replicas), reduces latency (replicas
+          near users), and supports backups and analytics without loading the primary.
+        follow_ups:
+          - Does replication help scale writes?
+      - q: What problems does replication lag cause, and how do you handle them?
+        difficulty: Hard
+        answer: |
+          With async replication, replicas may be seconds behind. Users may not see their own updates
+          (read-your-writes violation), may see data go "back in time" when hitting different replicas
+          (monotonic reads violation), and failover can lose recent writes. Handle with read-your-writes
+          routing (read from the leader after a write, or until the replica catches up to the write's
+          position), sticky replica per user, and synchronous or semi-synchronous replication for critical data.
+        follow_ups:
+          - How does quorum reading (R + W > N) give consistency in leaderless systems?
+
+  - title: Database Sharding
+    difficulty: Hard
+    overview: >
+      Sharding splits a large dataset horizontally across several databases, each holding a subset of rows,
+      so writes and storage scale beyond one machine.
+    explanation: |
+      **Strategies**:
+      - **Range-based**: users A-M on shard 1, N-Z on shard 2. Supports range queries; risk of hot shards.
+      - **Hash-based**: `hash(user_id) % N`. Even distribution; range queries need all shards;
+        resharding moves most data unless you use consistent hashing.
+      - **Directory-based**: a lookup service maps keys to shards. Flexible; the directory is an extra
+        component.
+      - **Geo-based**: by region, for latency and data residency.
+
+      **Shard key** choice is critical: high cardinality, even load, and queries that usually include it.
+
+      **Costs**: cross-shard joins and transactions become hard, rebalancing is complex, operations
+      multiply. Exhaust indexing, caching, replicas and vertical scaling first.
+    concepts:
+      - Horizontal partitioning
+      - Range, hash, directory, geo sharding
+      - Shard key selection
+      - Hot spots and rebalancing
+      - Cross-shard queries
+    questions:
+      - q: What is sharding and how do you choose a shard key?
+        difficulty: Medium
+        answer: |
+          Splitting rows of a table across multiple databases. A good shard key has many distinct values,
+          spreads reads and writes evenly, and appears in most queries so each query touches one shard. For a
+          multi-tenant SaaS, `tenant_id` is often ideal; for a social app, `user_id`. Avoid keys like
+          `created_date` that send all new writes to one shard.
+        follow_ups:
+          - What happens when one celebrity user creates a hot shard?
+      - q: What is the difference between sharding and replication?
+        difficulty: Easy
+        answer: |
+          Replication copies the **same** data to multiple servers (availability, read scaling). Sharding
+          splits **different** data across servers (write and storage scaling). Production systems usually
+          combine them: each shard is itself replicated.
+        follow_ups:
+          - What is the difference between partitioning and sharding?
+
+  - title: "Case Study: URL Shortener"
+    slug: case-study-url-shortener
+    difficulty: Medium
+    overview: >
+      Design a service like bit.ly that turns long URLs into short codes and redirects visitors quickly.
+    explanation: |
+      **Requirements**: create a short URL for a long URL (optional custom alias and expiry); redirect
+      short → long; basic click counts. NFRs: very read-heavy (100:1), redirects under ~50 ms, highly
+      available, codes not guessable in sequence.
+
+      **Estimates**: 100M new URLs/month ≈ 40 writes/s; 4,000 redirects/s. 7-character base62 codes give
+      62⁷ ≈ 3.5 trillion combinations.
+
+      **APIs**: `POST /urls {long_url, alias?, expires_at?}` → `{short_url}`; `GET /{code}` → `301/302`
+      redirect.
+
+      **Data**: `urls(code PK, long_url, user_id, created_at, expires_at)`; a key-value store or
+      PostgreSQL both work.
+
+      **Code generation**: (a) base62-encode a unique id from a counter / ID service (e.g. allocate id
+      ranges to each server); (b) random 7-char codes with a uniqueness check; (c) hash the URL and take a
+      prefix, handling collisions.
+
+      **Architecture**: clients → load balancer → stateless API servers → cache (Redis, code → URL) →
+      database. Redirects are served from the cache. Click counts are sent to a queue and aggregated
+      asynchronously so redirects stay fast.
+
+      **Choices**: 302 lets you count every click (browsers don't cache it); 301 reduces load but hides
+      repeat visits.
+    concepts:
+      - Read-heavy workload, cache first
+      - Base62 encoding and code length
+      - Unique ID generation
+      - 301 vs 302 redirects
+      - Async analytics
+    questions:
+      - q: How would you generate short codes?
+        difficulty: Medium
+        answer: |
+          Option 1: a distributed ID generator (each server gets a block of ids from a coordinator, or a
+          Snowflake-style id) and base62-encode the id: no collisions, short codes, but sequential codes are
+          guessable (mitigate by shuffling bits or encrypting the id). Option 2: generate random 7-character
+          base62 strings and insert with a unique constraint, retrying on the rare collision. Hashing the long
+          URL (MD5 prefix) dedupes identical URLs but needs collision handling.
+        example: |
+          ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
+
+          def base62(n: int) -> str:
+              if n == 0:
+                  return ALPHABET[0]
+              out = []
+              while n:
+                  n, r = divmod(n, 62)
+                  out.append(ALPHABET[r])
+              return "".join(reversed(out))
+
+          base62(125)   # "21"
+        lang: python
+        follow_ups:
+          - How many characters do you need for 100 million URLs a month for 10 years?
+      - q: How do you make redirects fast and the service highly available?
+        difficulty: Medium
+        answer: |
+          Serve redirects from Redis (code → long URL) with the database as fallback; most traffic hits a
+          small set of hot codes, so the cache hit rate is high. Run stateless API servers in several zones
+          behind a load balancer, replicate the database, and record clicks asynchronously through a queue so
+          analytics never slows a redirect. A CDN or edge workers can serve the most popular redirects.
+        follow_ups:
+          - What would you do about malicious or phishing URLs?
+      - q: Should the redirect be 301 or 302?
+        difficulty: Easy
+        answer: |
+          301 (permanent) lets browsers cache the redirect, reducing load, but later visits from that browser
+          never reach your server, so you can't count them or change the destination. 302 (temporary) sends
+          every visit through your service, enabling analytics and edits, at higher load. Most shorteners use
+          302 for analytics.
+        follow_ups:
+          - How would you support link expiry?
+
+  - title: "Case Study: Library Management System"
+    slug: case-study-library-management
+    difficulty: Easy
+    overview: >
+      A classic low-level design question: model books, copies, members, loans, reservations and fines
+      with clean classes and a relational schema.
+    explanation: |
+      **Requirements**: search books by title/author/ISBN; members borrow and return copies; limit of 5
+      active loans; due dates and fines for late returns; reserve a book when no copy is available;
+      librarians add books and copies.
+
+      **Key insight**: separate a **Book** (title, author, ISBN) from a **BookCopy / BookItem** (a physical
+      copy with a barcode and status). Loans reference copies, reservations reference books.
+
+      **Classes**: `Book`, `BookCopy(status: AVAILABLE | LOANED | RESERVED | LOST)`, `Member`, `Librarian`,
+      `Loan(copy, member, issued_at, due_at, returned_at)`, `Reservation(book, member, created_at)`,
+      `Fine`, and a `LibraryService` with `checkout`, `return_copy`, `reserve`, `search`.
+
+      **Schema**: `books(id, isbn UNIQUE, title, author)`, `book_copies(id, book_id, barcode UNIQUE,
+      status)`, `members(id, name, email)`, `loans(id, copy_id, member_id, issued_at, due_at,
+      returned_at)`, `reservations(id, book_id, member_id, created_at, fulfilled_at)`, `fines(id, loan_id,
+      amount, paid)`.
+
+      **Concurrency**: two librarians checking out the last copy: update the copy's status atomically
+      (`UPDATE ... WHERE id = ? AND status = 'AVAILABLE'`).
+    concepts:
+      - Book vs BookCopy distinction
+      - Entities, relationships and states
+      - Business rules in a service layer
+      - Fine calculation
+      - Atomic status updates
+    questions:
+      - q: Design the classes for a library management system.
+        difficulty: Medium
+        answer: |
+          `Book` (isbn, title, author, copies), `BookCopy` (barcode, status, book), `Member` (id, name,
+          activeLoans, finesDue), `Loan` (copy, member, issuedAt, dueAt, returnedAt), `Reservation` (book,
+          member, createdAt), and `LibraryService` enforcing rules: `checkout(member, copy)` verifies the copy
+          is available, the member has fewer than 5 loans and no unpaid fines, creates a `Loan` with
+          `dueAt = now + 14 days`, and marks the copy LOANED; `returnCopy(copy)` closes the loan, computes a
+          fine if late, and assigns the copy to the oldest reservation or marks it AVAILABLE.
+        example: |
+          class LibraryService:
+              MAX_LOANS = 5
+              LOAN_DAYS = 14
+              FINE_PER_DAY = 10
+
+              def checkout(self, member, copy):
+                  if copy.status != "AVAILABLE":
+                      raise ValueError("copy not available")
+                  if len(member.active_loans) >= self.MAX_LOANS or member.fines_due > 0:
+                      raise ValueError("member cannot borrow")
+                  loan = Loan(copy, member, issued_at=today(), due_at=today() + timedelta(days=self.LOAN_DAYS))
+                  copy.status = "LOANED"
+                  member.active_loans.append(loan)
+                  return loan
+
+              def return_copy(self, loan):
+                  loan.returned_at = today()
+                  late_days = max(0, (loan.returned_at - loan.due_at).days)
+                  loan.member.fines_due += late_days * self.FINE_PER_DAY
+                  loan.member.active_loans.remove(loan)
+                  loan.copy.status = "AVAILABLE"
+        lang: python
+        follow_ups:
+          - Which design pattern would you use to notify a member when a reserved book becomes available?
+      - q: Why separate Book from BookCopy?
+        difficulty: Easy
+        answer: |
+          A library owns several physical copies of the same title. Metadata (title, author, ISBN) belongs
+          to the book once; status, barcode, location and condition belong to each copy. Loans track a
+          specific copy, while search and reservations work at the book level ("any copy of this title").
+        follow_ups:
+          - How would you model e-books with limited concurrent licences?
+      - q: How do you prevent two people checking out the same copy at the same time?
+        difficulty: Medium
+        answer: |
+          Make the status change atomic in the database:
+          `UPDATE book_copies SET status = 'LOANED' WHERE id = :id AND status = 'AVAILABLE'` and create the
+          loan in the same transaction only if one row was updated. Alternatively lock the row with
+          `SELECT ... FOR UPDATE`. A partial unique index on `loans(copy_id) WHERE returned_at IS NULL`
+          guarantees at most one active loan per copy.
+        follow_ups:
+          - How would you implement the waitlist for reservations fairly?
+
+  - title: "Case Study: Food Ordering System"
+    slug: case-study-food-ordering
+    difficulty: Hard
+    overview: >
+      Design a Swiggy/Zomato-style system: browse nearby restaurants, order, pay, and track delivery in
+      real time.
+    explanation: |
+      **Requirements**: search restaurants by location and cuisine; view menus; cart and checkout with
+      payment; restaurants accept orders; assign a delivery partner; live order tracking; ratings.
+      NFRs: low-latency search, payment correctness, high availability at meal-time peaks.
+
+      **Services**: User, Restaurant & Menu, Search (Elasticsearch with geo queries), Cart, Order, Payment
+      (integrates a gateway), Delivery/Dispatch (assigns partners), Location tracking, Notification.
+
+      **Order flow** (saga):
+      1. Order service creates the order `PENDING_PAYMENT`.
+      2. Payment service charges via the gateway with an idempotency key → `PAID`.
+      3. Restaurant accepts → `ACCEPTED`; `PREPARING`.
+      4. Dispatch finds the nearest available partner (geo index of partner locations in Redis) → `ASSIGNED`.
+      5. Partner app sends location every few seconds; customers see it via WebSocket → `PICKED_UP` →
+         `DELIVERED`.
+      Failures trigger compensations (refund if the restaurant rejects).
+
+      **Data**: PostgreSQL for orders and payments (transactions); Elasticsearch for search; Redis GEO for
+      live partner locations; Kafka for order events consumed by notifications, analytics and dispatch.
+    concepts:
+      - Service decomposition by domain
+      - Order state machine
+      - Geo search and nearest-partner matching
+      - Real-time tracking with WebSockets
+      - Payments with idempotency and sagas
+    questions:
+      - q: Walk through the high-level design of a food ordering system.
+        difficulty: Hard
+        answer: |
+          Clients (customer, restaurant, delivery apps) go through an API gateway to services: restaurant and
+          menu (PostgreSQL + cache), search (Elasticsearch with geo filters), cart, order (state machine in
+          PostgreSQL), payment (gateway integration with idempotency keys and webhooks), dispatch (matches
+          orders to nearby available partners using Redis GEO), tracking (partners stream locations; customers
+          subscribe over WebSockets), and notifications. Services communicate order events via Kafka. Peak
+          load is handled by autoscaling stateless services and caching menus.
+        follow_ups:
+          - How would you handle the 8 PM dinner peak?
+      - q: How would you assign a delivery partner to an order?
+        difficulty: Hard
+        answer: |
+          Keep available partners' latest locations in a geo index (Redis `GEOADD`/`GEOSEARCH`, or geohash
+          buckets). When the order is ready soon, query partners within a radius of the restaurant, rank by
+          distance or ETA, current load and rating, and offer the job to the best one with a timeout; if
+          declined, try the next. Use a lock or atomic status change so a partner isn't assigned two orders at
+          once.
+        follow_ups:
+          - How often should partner apps send location updates, and why?
+      - q: How do you make sure a customer isn't charged twice?
+        difficulty: Medium
+        answer: |
+          Generate an idempotency key per checkout and pass it to the payment gateway, which then won't charge
+          twice for retries. Record the payment attempt before calling the gateway, update it from the
+          gateway's webhook (signature-verified), and reconcile periodically against the gateway's records.
+          The order transitions to PAID only once (conditional update on the current state).
+        follow_ups:
+          - What do you do if the gateway call times out?
+
+  - title: "Case Study: Chat Application"
+    slug: case-study-chat-application
+    difficulty: Hard
+    overview: >
+      Design a WhatsApp-style chat with one-to-one and group messages, delivery receipts, online status
+      and message history.
+    explanation: |
+      **Requirements**: 1:1 and group chat, delivered/read receipts, online/last seen, history across
+      devices, offline delivery (push notifications). NFRs: low latency, messages never lost, ordered
+      within a conversation.
+
+      **Connections**: clients keep a **WebSocket** to a chat server. A **session registry** (Redis:
+      `user_id → server_id`) records which server holds each user's connection.
+
+      **Send flow**: A sends a message to its chat server → server assigns a message id/sequence per
+      conversation and persists it → looks up B's server in the registry → forwards (directly or via a
+      pub/sub channel) → B's server pushes it over B's socket → B's client acks → "delivered" receipt
+      flows back. If B is offline, store it and send a push notification; deliver on reconnect.
+
+      **Storage**: messages partitioned by `conversation_id` and ordered by time/sequence: Cassandra or
+      similar wide-column store fits (high write volume, range reads per conversation). Users and groups in
+      PostgreSQL. Media in object storage + CDN, with only URLs in messages.
+
+      **Groups**: fan out to each member's connection; for very large groups, fan out asynchronously via a
+      queue.
+    concepts:
+      - WebSockets and connection servers
+      - Session registry for routing
+      - Message ordering and ids per conversation
+      - Delivery and read receipts
+      - Storage partitioned by conversation
+    questions:
+      - q: How does a message get from user A to user B in real time?
+        difficulty: Hard
+        answer: |
+          A's client sends over its WebSocket to chat server S1. S1 validates, persists the message with a
+          conversation-ordered id, and acks A ("sent"). S1 looks up B's connection in the session registry;
+          if B is on S2, it publishes to S2 (Redis pub/sub or a message broker), and S2 pushes the message
+          down B's socket. B's client acks; S2 records "delivered" and notifies A. If B is offline, the
+          message waits in storage and a push notification is sent.
+        follow_ups:
+          - How do you guarantee message order within a conversation?
+          - What happens if S2 crashes while B is connected?
+      - q: Which database would you use for chat messages, and how would you partition it?
+        difficulty: Hard
+        answer: |
+          A write-heavy, append-mostly workload read as "latest N messages of a conversation" fits a
+          wide-column store such as Cassandra/ScyllaDB (or HBase): partition key `conversation_id`, clustering
+          key message time or sequence descending. Reads of a conversation hit one partition. Very active
+          conversations can be bucketed by time (`conversation_id, month`) to keep partitions bounded.
+        follow_ups:
+          - How would you implement search over message history?
+      - q: How would you implement online/last-seen status?
+        difficulty: Medium
+        answer: |
+          Clients send heartbeats over the WebSocket every ~30 seconds; the server updates
+          `last_seen[user] = now` in Redis with a TTL. A user is online if the key is fresh. Friends get
+          presence changes pushed (or fetch on opening a chat). To limit load, only publish changes (online →
+          offline) and batch updates for large contact lists.
+        follow_ups:
+          - Why not write presence updates to the main database?
+
+  - title: "Case Study: Notification System"
+    slug: case-study-notification-system
+    difficulty: Medium
+    overview: >
+      Design a service that sends notifications through push, email and SMS, respecting user preferences,
+      at scale and reliably.
+    explanation: |
+      **Requirements**: other services request notifications (order shipped, OTP, promotions); channels:
+      push (APNs/FCM), email, SMS, in-app; user preferences and opt-outs; templates; scheduling; retries;
+      delivery tracking. NFRs: OTPs within seconds, high throughput for campaigns, no duplicates where
+      possible.
+
+      **Flow**:
+      1. Producer calls `POST /notifications {user_id, type, data, channels?, idempotency_key}`.
+      2. Notification service validates, checks preferences and rate limits, renders templates.
+      3. Puts a message on a per-channel queue (with **priority**: OTP queue separate from marketing).
+      4. Channel workers call providers (FCM, SES, Twilio) with retries and backoff; failures go to a
+         dead-letter queue.
+      5. Status stored in a `notifications` log; provider webhooks update delivery status.
+
+      **Data**: user preferences and device tokens (PostgreSQL), templates, a notification log
+      (time-partitioned, or Cassandra). Deduplicate with idempotency keys.
+    concepts:
+      - Fan-out through per-channel queues
+      - Priority queues for transactional messages
+      - User preferences and opt-out
+      - Retries, DLQ and idempotency
+      - Provider abstraction and failover
+    questions:
+      - q: Design a notification system that supports push, email and SMS.
+        difficulty: Medium
+        answer: |
+          Services call a Notification API with user, type and data. The service checks preferences and
+          throttling, renders the template per channel, and enqueues per channel and priority. Workers per
+          channel send through providers (FCM/APNs, an email provider, an SMS gateway), retrying transient
+          failures with backoff and sending permanent failures to a dead-letter queue. A log table records
+          each attempt and delivery status from provider webhooks. Idempotency keys stop duplicates.
+        follow_ups:
+          - How would you send a campaign to 10 million users without blocking OTPs?
+      - q: How do you avoid sending the same notification twice?
+        difficulty: Medium
+        answer: |
+          Require an idempotency key from the producer (e.g. `order_123_shipped`) with a unique constraint in
+          the notification log, so repeated requests are ignored. Workers consume with at-least-once delivery,
+          so before sending, check the log status and record the send atomically; providers that accept
+          idempotency keys add another layer. Exactly-once is impossible across external providers; aim for
+          effectively-once.
+        follow_ups:
+          - How do you handle an expired device token?
+
+  - title: "Case Study: Rate Limiter"
+    slug: case-study-rate-limiter
+    difficulty: Medium
+    overview: >
+      Design a distributed rate limiter that caps requests per user, API key or IP across many API servers.
+    explanation: |
+      **Requirements**: configurable rules (e.g. 100 requests/minute per user, 5 login attempts per 15
+      minutes per IP); accurate across all servers; low added latency (< 1-2 ms); return 429 with
+      `Retry-After`; keep working if the limiter's store is degraded.
+
+      **Placement**: in the API gateway or as middleware in each service.
+
+      **Algorithm**: token bucket or sliding window counter, stored in **Redis** so all servers share state.
+      Use a **Lua script** (or `MULTI`) so read-modify-write is atomic. Keys like
+      `rl:{rule}:{user_id}` with TTLs so idle keys expire.
+
+      **Rules** stored in config/DB and cached in each server.
+
+      **Failure mode**: if Redis is unreachable, usually **fail open** (allow traffic, log it) for general
+      APIs, but **fail closed** for sensitive endpoints like login or OTP.
+
+      **Scale**: Redis Cluster sharded by key; local in-memory pre-checks for extremely hot keys.
+    concepts:
+      - Algorithm choice (token bucket, sliding window)
+      - Centralised counters in Redis
+      - Atomicity with Lua scripts
+      - Fail-open vs fail-closed
+      - Rate-limit response headers
+    questions:
+      - q: Design a rate limiter for an API with many servers.
+        difficulty: Medium
+        answer: |
+          Put the check in gateway or middleware. For each request derive the key (user id or API key, else
+          IP) and the rule. Run an atomic Redis Lua script implementing a token bucket or sliding window: it
+          refills tokens based on elapsed time, decrements if possible, and returns allowed/remaining/reset.
+          Return 429 with `Retry-After` and `X-RateLimit-*` headers when denied. Cache rules locally, set TTLs
+          on keys, use Redis Cluster for scale, and define fail-open/fail-closed behaviour per rule.
+        follow_ups:
+          - Why does a fixed window allow up to twice the limit at window boundaries?
+      - q: Compare fixed window, sliding window and token bucket.
+        difficulty: Medium
+        answer: |
+          **Fixed window**: one counter per interval; cheap, but bursts at boundaries (100 at 0:59 and 100 at
+          1:00). **Sliding window log**: store timestamps; exact but memory-heavy. **Sliding window counter**:
+          weight the previous window's count by overlap; close to exact with two counters. **Token bucket**:
+          steady refill rate with a burst capacity; cheap and flexible, the most common choice.
+        follow_ups:
+          - Which would you choose for login attempts, and why?

@@ -1,0 +1,804 @@
+slug: os
+name: Operating Systems
+short_name: OS
+position: 5
+description: >
+  Processes, threads, scheduling, synchronisation and memory management: the OS concepts that
+  explain why programs behave the way they do under load.
+topics:
+  - title: Process and Thread
+    difficulty: Easy
+    overview: >
+      A process is a running program with its own address space; a thread is an execution path inside
+      a process that shares the process's memory.
+    explanation: |
+      A **process** has its own virtual address space (code, data, heap, stack), open files and other
+      resources, described by a **Process Control Block (PCB)**: pid, state, program counter, registers,
+      memory maps, open files, scheduling info.
+
+      A **thread** has its own program counter, registers and stack but shares code, heap and files with
+      other threads of the same process. Threads are cheaper to create and switch between, and can
+      communicate through shared memory, which also makes them prone to race conditions.
+
+      Processes are isolated: one crashing doesn't corrupt another. Chrome runs tabs as separate
+      processes for this reason.
+    concepts:
+      - PCB holds a process's state
+      - Threads share heap, code and files; each has its own stack and registers
+      - Process creation (fork) vs thread creation cost
+      - Isolation vs shared-memory communication
+      - User-level vs kernel-level threads
+    questions:
+      - q: What is the difference between a process and a thread?
+        difficulty: Easy
+        answer: |
+          | Process | Thread |
+          |---|---|
+          | Independent program in execution | Unit of execution within a process |
+          | Own address space | Shares the process's address space |
+          | Heavyweight to create and switch | Lightweight |
+          | Communicates via IPC (pipes, sockets, shared memory) | Communicates via shared variables |
+          | A crash usually doesn't affect others | A crash can bring down the whole process |
+        follow_ups:
+          - What does a thread share with other threads, and what is private to it?
+          - Why does Chrome use a process per tab?
+      - q: What happens when you call fork()?
+        difficulty: Medium
+        answer: |
+          `fork()` creates a child process that is a copy of the parent: same code, a copy of data, heap
+          and stack, and copies of file descriptors. It returns 0 in the child and the child's pid in the
+          parent. Modern kernels use **copy-on-write**: pages are shared until one process writes, so
+          `fork()` is fast. Often followed by `exec()` to load a new program.
+        example: |
+          pid_t pid = fork();
+          if (pid == 0) {
+              printf("child\n");          // runs in the child
+          } else if (pid > 0) {
+              wait(NULL);                 // parent waits for the child
+              printf("parent\n");
+          }
+        lang: c
+        follow_ups:
+          - How many processes does calling fork() three times in a row create?
+          - What is a zombie process and an orphan process?
+      - q: What is the difference between user-level and kernel-level threads?
+        difficulty: Medium
+        answer: |
+          User-level threads are managed by a library without kernel knowledge: switching is fast, but if
+          one blocks on a system call the whole process blocks, and they can't run on multiple cores in
+          parallel. Kernel threads are scheduled by the OS: they can run truly in parallel and block
+          independently, at higher switch cost. Models: many-to-one, one-to-one (Linux, Windows),
+          many-to-many. Go's goroutines and Java virtual threads are user-level threads multiplexed onto
+          kernel threads.
+        follow_ups:
+          - What does the Python GIL mean for threads?
+
+  - title: Process States
+    difficulty: Easy
+    overview: >
+      A process moves through states - new, ready, running, waiting, terminated - as it is scheduled,
+      blocks on I/O and finishes.
+    explanation: |
+      - **New**: being created.
+      - **Ready**: loaded in memory, waiting for the CPU.
+      - **Running**: executing on a CPU.
+      - **Waiting (blocked)**: waiting for I/O or an event.
+      - **Terminated**: finished; the PCB remains until the parent collects the exit status.
+
+      Transitions: ready → running (dispatch), running → ready (preempted or time slice over),
+      running → waiting (I/O request), waiting → ready (I/O done), running → terminated (exit).
+
+      With swapping, there are also **suspended ready** and **suspended blocked** states for processes
+      moved out to disk.
+    concepts:
+      - Five-state model
+      - Dispatch, preemption, block and wakeup transitions
+      - Suspended states with swapping
+      - Zombie and orphan processes
+    questions:
+      - q: Explain the process state diagram.
+        difficulty: Easy
+        answer: |
+          New → Ready (admitted). Ready → Running (scheduler dispatches). Running → Ready (interrupt or
+          time quantum expires). Running → Waiting (I/O or event wait). Waiting → Ready (event completes).
+          Running → Terminated (exit). A waiting process never goes straight to running; it must be
+          scheduled again from the ready queue.
+        follow_ups:
+          - Why can't a process go from waiting directly to running?
+      - q: What are zombie and orphan processes?
+        difficulty: Medium
+        answer: |
+          A **zombie** has finished but its parent hasn't called `wait()` to read its exit status, so its
+          process-table entry remains. Many zombies can exhaust pids. An **orphan** is a running process
+          whose parent exited first; it is adopted by `init`/`systemd`, which reaps it when it ends.
+        follow_ups:
+          - How do you get rid of zombie processes?
+
+  - title: Context Switching
+    difficulty: Medium
+    overview: >
+      A context switch saves the state of the running process or thread and restores another's so the
+      CPU can be shared.
+    explanation: |
+      Steps: an interrupt or system call enters the kernel → save registers, program counter and stack
+      pointer into the PCB/TCB → scheduler picks the next task → restore its state (and switch page tables
+      if it's a different process) → resume.
+
+      Context switching is **pure overhead**: no useful work happens. Switching between processes is
+      costlier than between threads because the address space changes and TLB entries become invalid,
+      causing cache and TLB misses afterwards.
+
+      Too many threads cause excessive switching (**thrashing of the scheduler**), one reason servers use
+      thread pools and event loops.
+    concepts:
+      - Save and restore CPU state via PCB
+      - Triggered by interrupts, system calls, preemption
+      - Process switch flushes or tags the TLB
+      - Overhead grows with the number of runnable threads
+      - Mode switch vs context switch
+    questions:
+      - q: What is a context switch and why is it expensive?
+        difficulty: Medium
+        answer: |
+          It's the act of saving the current task's CPU state and loading another's. It's expensive because
+          the CPU does no application work meanwhile, and indirect costs dominate: for a process switch the
+          memory mapping changes, so TLB entries are flushed (or tagged), and caches are filled with the old
+          task's data, leading to misses after the switch.
+        follow_ups:
+          - Is a system call a context switch?
+          - Why is a thread switch cheaper than a process switch?
+      - q: What is the difference between a mode switch and a context switch?
+        difficulty: Medium
+        answer: |
+          A mode switch moves the CPU between user mode and kernel mode for the **same** process (for
+          example during a system call). A context switch changes **which** process or thread runs. A system
+          call always causes a mode switch but only causes a context switch if the scheduler decides to run
+          something else (for example because the call blocks).
+        follow_ups:
+          - How do event loops like Node.js reduce context switches?
+
+  - title: CPU Scheduling
+    difficulty: Medium
+    overview: >
+      The scheduler decides which ready process runs next, balancing throughput, response time and
+      fairness.
+    explanation: |
+      **Criteria**: CPU utilisation, throughput, turnaround time (completion − arrival), waiting time
+      (turnaround − burst), response time (first run − arrival).
+
+      **Preemptive** schedulers can take the CPU away (timer interrupt); **non-preemptive** ones wait for
+      the process to block or finish.
+
+      Algorithms: FCFS, SJF/SRTF, Priority, Round Robin, Multilevel Queue, Multilevel Feedback Queue
+      (MLFQ). Linux uses EEVDF (previously CFS), which tracks virtual runtime to share the CPU fairly.
+
+      **Starvation**: a low-priority job never runs. Fix with **aging** (raise priority while waiting).
+    concepts:
+      - Turnaround, waiting and response time
+      - Preemptive vs non-preemptive
+      - Starvation and aging
+      - Multilevel feedback queues
+      - CPU-bound vs I/O-bound processes
+    questions:
+      - q: What is the difference between preemptive and non-preemptive scheduling?
+        difficulty: Easy
+        answer: |
+          Non-preemptive: once a process gets the CPU it keeps it until it finishes or blocks (FCFS,
+          non-preemptive SJF). Simple, but a long job delays everyone. Preemptive: the OS can interrupt a
+          running process (timer, higher-priority arrival) to run another (Round Robin, SRTF). Better
+          responsiveness, more context switches and the need for synchronisation.
+        follow_ups:
+          - Which kind does a general-purpose desktop OS use?
+      - q: What is starvation and how is it prevented?
+        difficulty: Easy
+        answer: |
+          A process waits indefinitely because others are always preferred (low priority in priority
+          scheduling, long jobs in SJF). **Aging** gradually increases the priority of waiting processes so
+          they eventually run.
+        follow_ups:
+          - How is starvation different from deadlock?
+      - q: How does a multilevel feedback queue work?
+        difficulty: Hard
+        answer: |
+          Several queues with different priorities and time quanta. New jobs start in the top queue (short
+          quantum). If a job uses its whole quantum it moves down (it's probably CPU-bound); if it gives up
+          the CPU early (I/O-bound, interactive) it stays high. Periodically all jobs are boosted to the top
+          to prevent starvation. It approximates SJF without knowing burst times in advance.
+        follow_ups:
+          - Why do interactive programs feel responsive under MLFQ?
+
+  - title: FCFS, SJF and Round Robin
+    difficulty: Medium
+    overview: >
+      The three scheduling algorithms you are most likely to simulate on a whiteboard, with Gantt charts
+      and average waiting time.
+    explanation: |
+      **FCFS**: run in arrival order. Simple, non-preemptive; suffers the **convoy effect** (short jobs
+      stuck behind a long one).
+
+      **SJF**: run the shortest burst next. Optimal average waiting time (non-preemptive among available
+      jobs); **SRTF** is the preemptive version. Needs burst estimates (exponential averaging) and can
+      starve long jobs.
+
+      **Round Robin**: each process runs for a time quantum q, then goes to the back of the queue. Good
+      response time. Too large a q becomes FCFS; too small causes excessive context switching.
+
+      Worked example (all arrive at 0): P1 = 24, P2 = 3, P3 = 3.
+      - FCFS order P1, P2, P3: waits 0, 24, 27 → average **17**.
+      - SJF order P2, P3, P1: waits 0, 3, 6 → average **3**.
+      - RR q = 4: P1 0-4, P2 4-7, P3 7-10, P1 10-30. Waits P1 = 6, P2 = 4, P3 = 7 → average **5.67**.
+    concepts:
+      - Gantt charts
+      - Waiting time = turnaround − burst
+      - Convoy effect in FCFS
+      - SJF is optimal but needs burst prediction
+      - Quantum size trade-off in Round Robin
+    questions:
+      - q: Compute the average waiting time for FCFS, SJF and Round Robin (q = 4) with bursts P1 = 24, P2 = 3, P3 = 3 arriving at time 0.
+        difficulty: Medium
+        answer: |
+          - **FCFS** (P1, P2, P3): P1 waits 0, P2 waits 24, P3 waits 27 → (0 + 24 + 27) / 3 = **17**.
+          - **SJF** (P2, P3, P1): 0, 3, 6 → (0 + 3 + 6) / 3 = **3**.
+          - **RR, q = 4**: P1 runs 0-4, P2 4-7, P3 7-10, P1 10-30. Completion: P1 30, P2 7, P3 10.
+            Waiting = completion − burst: P1 6, P2 4, P3 7 → **5.67**.
+
+          SJF minimises average waiting time; RR gives every process a quick first response.
+        follow_ups:
+          - What is the average response time under each algorithm?
+          - Recompute FCFS if the order of arrival were P2, P3, P1.
+      - q: How does the choice of time quantum affect Round Robin?
+        difficulty: Medium
+        answer: |
+          Large quantum: fewer context switches but poor response time; in the limit RR becomes FCFS.
+          Small quantum: great responsiveness but a large share of CPU time is spent switching. A rule of
+          thumb is that about 80% of CPU bursts should finish within one quantum, and the quantum should be
+          much larger than the context-switch time.
+        follow_ups:
+          - Does a smaller quantum always reduce average turnaround time?
+      - q: How can SJF be implemented when burst times aren't known?
+        difficulty: Hard
+        answer: |
+          Predict the next burst with exponential averaging of previous bursts:
+          `τ(n+1) = α · t(n) + (1 − α) · τ(n)`, where `t(n)` is the last actual burst and `α` (often 0.5)
+          weighs recent history. Schedule the process with the smallest predicted burst.
+        follow_ups:
+          - What happens to the prediction when α = 0 or α = 1?
+
+  - title: Deadlocks
+    difficulty: Medium
+    overview: >
+      A set of processes is deadlocked when each holds a resource and waits for one held by another in
+      the set, so none can proceed.
+    explanation: |
+      **Four necessary (Coffman) conditions**, all required at once:
+      1. **Mutual exclusion**: a resource can be held by only one process.
+      2. **Hold and wait**: a process holds resources while waiting for more.
+      3. **No preemption**: resources can't be forcibly taken.
+      4. **Circular wait**: a cycle of processes each waiting on the next.
+
+      **Handling**: prevention (break a condition, e.g. order all locks to prevent circular wait),
+      avoidance (Banker's algorithm grants requests only if the system stays in a safe state),
+      detection and recovery (find cycles in a wait-for graph, kill or roll back a process), or ignore it
+      (the "ostrich algorithm", used by most general-purpose OSes for application deadlocks).
+    concepts:
+      - Four Coffman conditions
+      - Resource allocation graph
+      - Prevention vs avoidance vs detection
+      - Banker's algorithm and safe states
+      - Lock ordering in real code
+    questions:
+      - q: What are the necessary conditions for deadlock?
+        difficulty: Easy
+        answer: |
+          Mutual exclusion, hold and wait, no preemption, and circular wait. All four must hold
+          simultaneously; breaking any one prevents deadlock.
+        follow_ups:
+          - Which condition is easiest to break in practice, and how?
+      - q: Explain the Banker's algorithm.
+        difficulty: Hard
+        answer: |
+          Each process declares its maximum need. For a request, the OS pretends to grant it and checks
+          whether the system is still in a **safe state**: is there an order in which every process can get
+          its remaining need (`Need = Max − Allocation`) from `Available`, finish, and release its
+          resources? If such a safe sequence exists, grant; otherwise make the process wait. It avoids
+          deadlock but needs maximum needs in advance and costs O(m · n²) per check.
+        follow_ups:
+          - Why isn't the Banker's algorithm used in general-purpose OSes?
+      - q: How do you prevent deadlock between two threads that lock two mutexes?
+        difficulty: Medium
+        answer: |
+          Impose a global lock order and always acquire locks in that order (for example lower address or
+          id first), which breaks circular wait. Alternatives: acquire both atomically (`std::scoped_lock`
+          in C++), use `tryLock` with timeout and back off, or redesign to need one lock.
+        example: |
+          // Both threads always lock the account with the smaller id first
+          void transfer(Account a, Account b, int amt) {
+              Account first = a.id < b.id ? a : b;
+              Account second = a.id < b.id ? b : a;
+              synchronized (first) {
+                  synchronized (second) {
+                      a.withdraw(amt);
+                      b.deposit(amt);
+                  }
+              }
+          }
+        lang: java
+        follow_ups:
+          - What is a livelock?
+
+  - title: Mutex and Semaphore
+    difficulty: Medium
+    overview: >
+      A mutex gives one thread exclusive access to a critical section; a semaphore is a counter that
+      controls access to a pool of resources or signals between threads.
+    explanation: |
+      **Mutex** (mutual exclusion lock): `lock()` / `unlock()`. Has **ownership**: only the thread that
+      locked it should unlock it.
+
+      **Semaphore**: an integer with atomic `wait()` (P, decrement; block if it would go below 0) and
+      `signal()` (V, increment; wake a waiter). A **counting semaphore** limits concurrent access to N
+      resources (connection pool of 10). A **binary semaphore** (0/1) resembles a mutex but has no
+      ownership, so any thread can signal it, which makes it useful for signalling ("data is ready").
+
+      Related: **condition variables** (wait for a condition while releasing a mutex), **spinlocks**
+      (busy-wait; good for very short critical sections on multicore), read-write locks.
+    concepts:
+      - Mutex has ownership; semaphore doesn't
+      - Counting vs binary semaphores
+      - wait (P) and signal (V) are atomic
+      - Spinlock vs blocking lock
+      - Producer-consumer with semaphores
+    questions:
+      - q: What is the difference between a mutex and a semaphore?
+        difficulty: Medium
+        answer: |
+          A mutex is a locking mechanism with ownership: one thread holds it, and the same thread releases
+          it; used to protect a critical section. A semaphore is a signalling mechanism with a count: it
+          allows up to N concurrent holders (counting) or signals events between threads (binary), and any
+          thread can signal it. A binary semaphore can act like a mutex but doesn't prevent another thread
+          from releasing it, and doesn't support priority inheritance.
+        follow_ups:
+          - What is priority inversion, and how does priority inheritance fix it?
+      - q: Solve the producer-consumer problem with semaphores.
+        difficulty: Hard
+        answer: |
+          Use a bounded buffer of size N and three semaphores: `empty = N` (free slots), `full = 0` (filled
+          slots) and `mutex = 1` (buffer access). The producer waits on `empty` before inserting and signals
+          `full`; the consumer waits on `full` and signals `empty`. Waiting on `empty`/`full` before `mutex`
+          is essential; reversing them can deadlock.
+        example: |
+          semaphore empty = N, full = 0, mutex = 1;
+
+          producer:                      consumer:
+            while (true) {                 while (true) {
+              item = produce();              wait(full);
+              wait(empty);                   wait(mutex);
+              wait(mutex);                   item = remove();
+              insert(item);                  signal(mutex);
+              signal(mutex);                 signal(empty);
+              signal(full);                  consume(item);
+            }                              }
+        lang: text
+        follow_ups:
+          - What goes wrong if the producer calls wait(mutex) before wait(empty)?
+      - q: When would you use a spinlock instead of a mutex?
+        difficulty: Hard
+        answer: |
+          When the critical section is extremely short and runs on a multicore machine: spinning for a few
+          hundred nanoseconds is cheaper than putting the thread to sleep and context switching. Spinlocks
+          are common inside kernels (where sleeping may be impossible, e.g. in interrupt handlers). On a
+          single core, or for long sections, spinning wastes CPU.
+        follow_ups:
+          - Why are spinlocks useless on a single-core, non-preemptive system?
+
+  - title: Critical Section
+    difficulty: Medium
+    overview: >
+      The critical section is code that accesses shared data and must not be executed by more than one
+      thread at a time.
+    explanation: |
+      A correct solution to the critical section problem must provide:
+      1. **Mutual exclusion**: at most one process in the critical section.
+      2. **Progress**: if none is inside, a waiting process must be able to enter (no indefinite
+         postponement by processes not interested).
+      3. **Bounded waiting**: a limit on how many times others can enter before a waiting process does.
+
+      Software solutions: **Peterson's algorithm** for two processes (uses `flag[]` and `turn`). Hardware
+      support: atomic instructions such as **test-and-set** and **compare-and-swap (CAS)**, on which
+      locks and lock-free data structures are built. Higher-level: mutexes, semaphores, monitors
+      (`synchronized` in Java).
+    concepts:
+      - Entry, critical, exit and remainder sections
+      - Mutual exclusion, progress, bounded waiting
+      - Peterson's algorithm
+      - Test-and-set and compare-and-swap
+      - Monitors
+    questions:
+      - q: What are the requirements for a solution to the critical section problem?
+        difficulty: Easy
+        answer: |
+          Mutual exclusion (one at a time), progress (the decision of who enters next can't be postponed
+          forever and only involves processes that want to enter), and bounded waiting (no process waits
+          forever while others repeatedly enter).
+        follow_ups:
+          - Does a simple turn variable satisfy all three for two processes?
+      - q: Explain Peterson's solution.
+        difficulty: Hard
+        answer: |
+          For two processes i and j: process i sets `flag[i] = true` (I want to enter) and `turn = j` (you go
+          first), then waits while `flag[j] && turn == j`. After the critical section it sets
+          `flag[i] = false`. If both want in, whoever wrote `turn` last waits, so mutual exclusion,
+          progress and bounded waiting hold. On modern CPUs it needs memory barriers because of instruction
+          reordering.
+        example: |
+          // process i
+          flag[i] = true;
+          turn = j;
+          while (flag[j] && turn == j) { /* busy wait */ }
+          // critical section
+          flag[i] = false;
+        lang: c
+        follow_ups:
+          - Why can Peterson's algorithm fail on modern processors without fences?
+      - q: What is compare-and-swap and how is it used?
+        difficulty: Hard
+        answer: |
+          CAS atomically compares a memory location with an expected value and, only if equal, writes a new
+          value, returning whether it succeeded. It's the building block of lock-free structures: read the
+          value, compute the new one, CAS; if another thread changed it in between, retry. Java's
+          `AtomicInteger.incrementAndGet()` works this way.
+        follow_ups:
+          - What is the ABA problem?
+
+  - title: Race Conditions
+    difficulty: Medium
+    overview: >
+      A race condition occurs when the result depends on the unpredictable timing of threads accessing
+      shared data, and at least one of them writes.
+    explanation: |
+      `count++` looks atomic but is **read → add → write**. Two threads can both read 5 and both write 6,
+      losing an increment.
+
+      Fixes: protect the shared data with a lock, use atomic operations, avoid sharing (thread-local or
+      message passing), or make data immutable.
+
+      Race conditions are also found outside threads: check-then-act on files (TOCTOU), two web requests
+      buying the last ticket, or concurrent database updates without proper isolation.
+    concepts:
+      - Read-modify-write is not atomic
+      - Data race vs race condition
+      - Locks, atomics, immutability, confinement
+      - TOCTOU bugs
+      - Races appear at the database and API level too
+    questions:
+      - q: What is a race condition? Give an example and a fix.
+        difficulty: Easy
+        answer: |
+          Behaviour depends on the interleaving of concurrent operations on shared state. Two threads
+          running `count++` 1000 times each may end with less than 2000 because increments interleave and
+          overwrite each other. Fix with a lock around the increment or an atomic counter.
+        example: |
+          import threading
+
+          count = 0
+          lock = threading.Lock()
+
+          def work():
+              global count
+              for _ in range(100_000):
+                  with lock:          # without the lock, increments can be lost
+                      count += 1
+        lang: python
+        follow_ups:
+          - Why can this still be a problem in Python despite the GIL?
+      - q: How can a race condition happen in a web application?
+        difficulty: Medium
+        answer: |
+          Two requests read "1 seat left" at the same time, both pass the check, and both book it. Fix at
+          the database: an atomic conditional update
+          (`UPDATE seats SET left = left - 1 WHERE id = ? AND left > 0`, then check rows affected), row
+          locks (`SELECT ... FOR UPDATE`), unique constraints, or optimistic locking with a version column.
+        follow_ups:
+          - Which of these fixes scales best for a flash sale?
+
+  - title: Paging and Segmentation
+    difficulty: Medium
+    overview: >
+      Paging divides memory into fixed-size pages and frames; segmentation divides it into variable-size
+      logical segments such as code, stack and heap.
+    explanation: |
+      **Paging**: the virtual address space is split into pages (often 4 KB), physical memory into frames
+      of the same size. A **page table** maps page numbers to frame numbers. Address = page number +
+      offset. No external fragmentation; some **internal fragmentation** in the last page.
+
+      Page tables are large, so systems use **multi-level page tables**, and a **TLB** (translation
+      lookaside buffer) caches recent translations to avoid extra memory accesses.
+
+      **Segmentation**: logical units of different sizes, each with a base and limit. Matches the
+      programmer's view and simplifies protection and sharing, but causes **external fragmentation**.
+      x86 combined both (segmented paging); 64-bit systems mostly use flat paging.
+    concepts:
+      - Pages, frames and page tables
+      - Logical to physical address translation
+      - TLB and effective access time
+      - Internal vs external fragmentation
+      - Multi-level and inverted page tables
+    questions:
+      - q: What is the difference between paging and segmentation?
+        difficulty: Medium
+        answer: |
+          | Paging | Segmentation |
+          |---|---|
+          | Fixed-size pages | Variable-size segments |
+          | Invisible to the programmer | Matches logical units (code, stack, heap) |
+          | Internal fragmentation | External fragmentation |
+          | Page table: page → frame | Segment table: base + limit |
+        follow_ups:
+          - What is segmented paging?
+      - q: What is a TLB and how does it affect memory access time?
+        difficulty: Hard
+        answer: |
+          A small, fast cache of page-table entries. On a hit, translation is immediate; on a miss the page
+          table in memory is walked. Effective access time = `hit_ratio × (TLB + mem) + (1 − hit_ratio) ×
+          (TLB + 2 × mem)` for a single-level table. With a 20 ns memory access, negligible TLB time and a
+          98% hit ratio: 0.98 × 20 + 0.02 × 40 = 20.4 ns.
+        follow_ups:
+          - Why does a context switch hurt TLB performance?
+      - q: How is a logical address translated with paging?
+        difficulty: Medium
+        answer: |
+          With page size 4 KB (2¹² bytes), the low 12 bits are the offset and the remaining bits the page
+          number. Look up the page number in the page table to get a frame number; physical address =
+          `frame × 4096 + offset`. Example: logical address 8195 → page 2, offset 3; if page 2 maps to
+          frame 5, the physical address is 5 × 4096 + 3 = 20483.
+        follow_ups:
+          - How many entries does a single-level page table need for a 32-bit address space and 4 KB pages?
+
+  - title: Virtual Memory
+    difficulty: Medium
+    overview: >
+      Virtual memory gives every process a large, private address space and lets programs run even when
+      only part of them is in physical memory.
+    explanation: |
+      Each process sees its own contiguous virtual address space. The MMU translates addresses through
+      page tables; pages not in RAM live on disk (swap). **Demand paging** loads a page only when it's
+      first accessed.
+
+      Benefits: isolation between processes, programs larger than RAM, efficient `fork()` with
+      copy-on-write, shared libraries mapped into many processes, and memory-mapped files.
+
+      Costs: page faults are slow (disk access is ~100,000× slower than RAM), and too little RAM leads to
+      thrashing.
+    concepts:
+      - Per-process virtual address space
+      - Demand paging
+      - Copy-on-write
+      - Memory-mapped files and shared libraries
+      - Swap space
+    questions:
+      - q: What is virtual memory and why is it used?
+        difficulty: Easy
+        answer: |
+          An abstraction where each process gets its own large address space, mapped to physical memory by
+          the OS and MMU, with parts kept on disk when not needed. It provides isolation and protection,
+          lets programs exceed physical RAM, simplifies memory allocation for programs, and enables sharing
+          (libraries) and copy-on-write.
+        follow_ups:
+          - Can a 32-bit process use more than 4 GB of memory?
+      - q: What is demand paging?
+        difficulty: Medium
+        answer: |
+          Pages are loaded into memory only when accessed. Initially page-table entries are marked invalid;
+          the first access triggers a page fault, the OS loads the page from disk, updates the table and
+          restarts the instruction. It reduces startup time and memory use. **Pure demand paging** starts
+          with no pages loaded at all.
+        follow_ups:
+          - What is prepaging, and when does it help?
+
+  - title: Page Faults and Replacement
+    difficulty: Hard
+    overview: >
+      A page fault occurs when a process accesses a page not in physical memory; replacement algorithms
+      decide which page to evict to make room.
+    explanation: |
+      **Handling a page fault**: trap to the OS → check the access is valid (else segmentation fault) →
+      find a free frame (or evict a victim, writing it back if dirty) → read the page from disk → update
+      the page table → restart the instruction.
+
+      **Replacement algorithms**:
+      - **FIFO**: evict the oldest page. Simple; suffers **Belady's anomaly** (more frames can cause more
+        faults).
+      - **Optimal (OPT)**: evict the page used furthest in the future. Minimum faults; impossible in
+        practice, used as a benchmark.
+      - **LRU**: evict the least recently used page. Good approximation of OPT; expensive to do exactly,
+        so OSes use approximations like the **clock (second-chance)** algorithm.
+
+      Example, reference string `7 0 1 2 0 3 0 4` with 3 frames: FIFO gives 7 faults, LRU 6, OPT 6.
+    concepts:
+      - Page fault handling steps
+      - FIFO, LRU, Optimal, Clock
+      - Belady's anomaly
+      - Dirty bit and write-back
+      - Minor vs major page faults
+    questions:
+      - q: What happens when a page fault occurs?
+        difficulty: Medium
+        answer: |
+          The MMU raises a trap. The OS checks the address is valid; if not, the process gets a segfault.
+          Otherwise it picks a free frame or a victim (writing the victim to disk if dirty), schedules a disk
+          read, and blocks the process meanwhile. When the read completes it updates the page table entry
+          (valid bit, frame number) and restarts the faulting instruction.
+        follow_ups:
+          - What is the difference between a minor and a major page fault?
+      - q: Count page faults for FIFO and LRU with 3 frames and the reference string 7 0 1 2 0 3 0 4.
+        difficulty: Hard
+        answer: |
+          **FIFO**: 7 F, 0 F, 1 F [7 0 1]; 2 F evict 7 [0 1 2]; 0 hit; 3 F evict 0 [1 2 3];
+          0 F evict 1 [2 3 0]; 4 F evict 2 [3 0 4] → **7 faults**.
+
+          **LRU**: 7 F, 0 F, 1 F; 2 F evict 7 [0 1 2]; 0 hit; 3 F evict 1 (least recent) [0 2 3]; 0 hit;
+          4 F evict 2 [0 3 4] → **6 faults**.
+        follow_ups:
+          - How many faults does the optimal algorithm give here?
+          - What is Belady's anomaly? Which algorithms are immune?
+      - q: How would you implement an LRU cache in O(1)?
+        difficulty: Hard
+        answer: |
+          Combine a hash map (key → node) with a doubly linked list ordered by recency. `get` moves the node
+          to the front; `put` inserts at the front and, when over capacity, removes the tail. Python's
+          `OrderedDict` gives the same behaviour.
+        example: |
+          from collections import OrderedDict
+
+          class LRUCache:
+              def __init__(self, capacity: int):
+                  self.cap, self.d = capacity, OrderedDict()
+              def get(self, key):
+                  if key not in self.d:
+                      return -1
+                  self.d.move_to_end(key)
+                  return self.d[key]
+              def put(self, key, value):
+                  self.d[key] = value
+                  self.d.move_to_end(key)
+                  if len(self.d) > self.cap:
+                      self.d.popitem(last=False)
+        lang: python
+        follow_ups:
+          - Why do OSes use the clock algorithm instead of exact LRU?
+
+  - title: Memory Management
+    difficulty: Medium
+    overview: >
+      How the OS allocates memory to processes - contiguous allocation, placement strategies,
+      fragmentation - and how a process's memory is laid out.
+    explanation: |
+      **Process memory layout** (low to high): text (code), data (initialised globals), BSS
+      (uninitialised globals), heap (grows up, `malloc`/`new`), ... , stack (grows down, function frames).
+
+      **Contiguous allocation** places each process in one block. Placement strategies: **first fit**,
+      **best fit** (smallest hole that fits), **worst fit** (largest hole). This causes **external
+      fragmentation**, fixed by **compaction** or by non-contiguous schemes (paging).
+
+      **Internal fragmentation**: allocated block bigger than requested (fixed partitions, last page).
+
+      In languages with **garbage collection** (Java, Python, Go), the runtime reclaims unreachable heap
+      objects; in C/C++ forgetting `free` causes leaks.
+    concepts:
+      - Stack vs heap
+      - First, best and worst fit
+      - Internal vs external fragmentation
+      - Compaction
+      - Memory leaks and garbage collection
+    questions:
+      - q: What is the difference between internal and external fragmentation?
+        difficulty: Easy
+        answer: |
+          **Internal**: wasted space inside an allocated block, because the block is larger than requested
+          (asking for 18 KB and getting a 20 KB partition, or the unused part of a process's last page).
+          **External**: enough total free memory exists but it's split into non-contiguous holes too small
+          for a request. Paging eliminates external fragmentation; compaction reduces it.
+        follow_ups:
+          - Which allocation strategy tends to leave the smallest holes?
+      - q: What is the difference between stack and heap memory?
+        difficulty: Easy
+        answer: |
+          The **stack** holds function call frames (locals, return addresses); allocation is automatic and
+          very fast (moving a pointer), size is limited, and memory is freed when the function returns.
+          The **heap** holds dynamically allocated objects that outlive a function call; allocation is
+          slower, size is limited mainly by virtual memory, and it must be freed manually or by a garbage
+          collector. Deep recursion overflows the stack; leaks and fragmentation affect the heap.
+        follow_ups:
+          - Where are Java objects and their references stored?
+
+  - title: Thrashing
+    difficulty: Hard
+    overview: >
+      Thrashing is when a system spends more time swapping pages in and out than executing processes,
+      so CPU utilisation collapses.
+    explanation: |
+      When processes don't have enough frames for their active pages (**working set**), they page-fault
+      constantly. The CPU sits idle waiting for disk; a naive scheduler sees low CPU utilisation and adds
+      more processes, making it worse.
+
+      **Fixes**:
+      - **Working-set model**: give each process enough frames for the pages it used in the last Δ
+        references; if the total exceeds memory, suspend a process.
+      - **Page-fault frequency (PFF)**: if a process faults too often, give it more frames; if rarely,
+        take some away.
+      - Reduce the degree of multiprogramming, add RAM, or use local (per-process) replacement.
+    concepts:
+      - Working set and locality of reference
+      - Degree of multiprogramming
+      - Page-fault frequency control
+      - Local vs global replacement
+    questions:
+      - q: What is thrashing and how can it be prevented?
+        difficulty: Medium
+        answer: |
+          Excessive paging where processes spend most of their time waiting for pages, so throughput drops
+          sharply. It happens when the combined working sets exceed physical memory. Prevent it with the
+          working-set model or page-fault-frequency control, by reducing the number of active processes, and
+          by adding memory.
+        follow_ups:
+          - Why does CPU utilisation fall during thrashing even though the system is busy?
+      - q: What is the working set of a process?
+        difficulty: Hard
+        answer: |
+          The set of pages referenced in the most recent Δ memory references (the working-set window). Thanks
+          to locality, it approximates the pages the process needs now. If every process gets its working set
+          in memory, faults stay low; the OS admits new processes only when the sum of working sets fits.
+        follow_ups:
+          - How does choosing Δ too small or too large affect it?
+
+  - title: User Mode vs Kernel Mode
+    difficulty: Easy
+    overview: >
+      CPUs run code in a restricted user mode or a privileged kernel mode; system calls are the
+      controlled gateway between them.
+    explanation: |
+      **User mode**: applications run with limited privileges; they can't access hardware or other
+      processes' memory directly. A fault here kills only the process.
+
+      **Kernel mode**: the OS kernel has full access to hardware and memory. A fault here can crash the
+      whole system.
+
+      Switching to kernel mode happens through **system calls** (`read`, `write`, `fork`), **interrupts**
+      (timer, I/O) and **exceptions** (page fault, divide by zero). A mode bit in the CPU records the
+      current mode.
+
+      **Kernel types**: monolithic (Linux: drivers in kernel space, fast), microkernel (minimal kernel,
+      services in user space, more robust), hybrid (Windows, macOS).
+    concepts:
+      - Mode bit and privileged instructions
+      - System calls, interrupts and exceptions
+      - Protection between processes
+      - Monolithic vs microkernel
+    questions:
+      - q: What is the difference between user mode and kernel mode?
+        difficulty: Easy
+        answer: |
+          User mode runs applications with restricted privileges: no direct hardware access, no privileged
+          instructions, only their own memory. Kernel mode runs OS code with full privileges. The separation
+          protects the system from buggy or malicious programs; applications request privileged operations
+          through system calls.
+        follow_ups:
+          - Why is a crash in a kernel driver more dangerous than in an application?
+      - q: What happens during a system call?
+        difficulty: Medium
+        answer: |
+          The program (usually via a library like libc) puts the system call number and arguments in
+          registers and executes a trap instruction (`syscall` on x86-64). The CPU switches to kernel mode
+          and jumps to the kernel's handler, which validates arguments, performs the operation and returns
+          the result; the CPU switches back to user mode and continues after the trap.
+        follow_ups:
+          - Why are system calls slower than ordinary function calls?
+      - q: What is the difference between a monolithic kernel and a microkernel?
+        difficulty: Medium
+        answer: |
+          A monolithic kernel runs the OS services (file systems, drivers, networking) in kernel space: fast
+          because services call each other directly, but a driver bug can crash the system (Linux). A
+          microkernel keeps only essentials (scheduling, IPC, basic memory) in the kernel and runs services
+          as user-space processes: more robust and modular, but slower due to message passing (Minix, QNX).
+        follow_ups:
+          - How do loadable kernel modules fit into Linux's design?

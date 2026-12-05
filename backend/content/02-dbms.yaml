@@ -1,0 +1,729 @@
+slug: dbms
+name: Database Management Systems
+short_name: DBMS
+position: 2
+description: >
+  How databases store, protect and serve data: keys, normalization, transactions, indexing,
+  concurrency and the trade-offs between SQL and NoSQL.
+topics:
+  - title: DBMS vs RDBMS
+    difficulty: Easy
+    overview: >
+      A DBMS is software that stores and manages data; an RDBMS is a DBMS that stores data in related
+      tables and enforces relationships with keys and constraints.
+    explanation: |
+      A **DBMS** provides storage, retrieval, security and backup for data. Early DBMSs used
+      hierarchical, network or file-based models.
+
+      An **RDBMS** (PostgreSQL, MySQL, Oracle, SQL Server) organises data into **relations** (tables) of
+      rows and columns, links tables with primary and foreign keys, supports SQL, normalization, ACID
+      transactions and integrity constraints.
+
+      Advantages of a DBMS over plain files: less redundancy, consistency, concurrent access,
+      security, backup and recovery, and a query language instead of hand-written parsing.
+    concepts:
+      - Data independence (logical and physical)
+      - Relations, tuples (rows), attributes (columns), domains
+      - Integrity constraints and keys
+      - ACID transactions
+      - Codd's rules define what makes a database relational
+    questions:
+      - q: What is the difference between a DBMS and an RDBMS?
+        difficulty: Easy
+        answer: |
+          | DBMS | RDBMS |
+          |---|---|
+          | Data can be stored as files or hierarchies | Data stored in related tables |
+          | Relationships not enforced | Relationships enforced with keys |
+          | Normalization usually not supported | Supports normalization |
+          | Often single-user | Multi-user with concurrency control |
+          | Example: XML stores, file systems | PostgreSQL, MySQL, Oracle |
+        follow_ups:
+          - Is MongoDB a DBMS or an RDBMS?
+          - What are Codd's rules?
+      - q: What are the advantages of a DBMS over a file system?
+        difficulty: Easy
+        answer: |
+          Reduced redundancy and inconsistency, data sharing with concurrency control, integrity
+          constraints, access control, crash recovery through logs, backups, and declarative querying
+          with SQL instead of custom code for every lookup.
+        follow_ups:
+          - What is data independence, and why does it matter?
+      - q: What is the three-schema architecture?
+        difficulty: Medium
+        answer: |
+          - **External (view) level**: what each user or application sees.
+          - **Conceptual (logical) level**: the whole database's tables, relationships and constraints.
+          - **Internal (physical) level**: how data is stored on disk (files, indexes, pages).
+
+          It provides **logical data independence** (change the conceptual schema without changing views)
+          and **physical data independence** (change storage without changing the logical schema).
+        follow_ups:
+          - Which kind of independence is harder to achieve, and why?
+
+  - title: Database Keys
+    difficulty: Easy
+    overview: >
+      Keys identify rows uniquely and connect tables. Interviewers expect you to distinguish super,
+      candidate, primary, alternate, foreign and composite keys.
+    explanation: |
+      - **Super key**: any set of columns that uniquely identifies a row.
+      - **Candidate key**: a minimal super key (no column can be removed).
+      - **Primary key**: the candidate key chosen to identify rows; unique and NOT NULL. One per table.
+      - **Alternate key**: candidate keys not chosen as primary.
+      - **Foreign key**: column(s) referencing a primary/unique key in another table; enforces
+        referential integrity.
+      - **Composite key**: a key made of two or more columns.
+      - **Surrogate key**: an artificial identifier (auto-increment, UUID) with no business meaning,
+        vs a **natural key** such as an email.
+    concepts:
+      - Every candidate key is a super key, not vice versa
+      - Primary key is unique and not null
+      - Unique key allows a NULL (one in most databases; PostgreSQL allows many)
+      - Foreign keys enforce referential integrity with ON DELETE / ON UPDATE actions
+      - Surrogate vs natural keys
+    questions:
+      - q: What is the difference between a primary key and a unique key?
+        difficulty: Easy
+        answer: |
+          Both enforce uniqueness. A primary key can't contain NULL and there is only one per table; it is
+          often the clustered index (in MySQL InnoDB and SQL Server). A table can have many unique keys,
+          and they allow NULLs.
+        follow_ups:
+          - How many NULLs can a unique column hold in PostgreSQL vs SQL Server?
+      - q: What is the difference between a super key and a candidate key?
+        difficulty: Easy
+        answer: |
+          A super key is any column set that uniquely identifies rows; it may contain extra columns.
+          A candidate key is a minimal super key. In `Student(roll_no, email, name)`, `{roll_no}` and
+          `{email}` are candidate keys; `{roll_no, name}` is a super key but not a candidate key.
+        follow_ups:
+          - Can a table have more than one candidate key? Give an example.
+      - q: What happens on delete when a foreign key references a row?
+        difficulty: Medium
+        answer: |
+          It depends on the referential action:
+          - `RESTRICT` / `NO ACTION`: the delete fails while children exist (the default).
+          - `CASCADE`: child rows are deleted too.
+          - `SET NULL`: the foreign key in children becomes NULL.
+          - `SET DEFAULT`: it becomes the column default.
+        example: |
+          CREATE TABLE orders (
+            id          BIGSERIAL PRIMARY KEY,
+            customer_id BIGINT NOT NULL REFERENCES customers(id) ON DELETE CASCADE
+          );
+        lang: sql
+        follow_ups:
+          - When would CASCADE be dangerous?
+          - Should you choose a natural or a surrogate primary key for users?
+
+  - title: Normalization
+    difficulty: Medium
+    overview: >
+      Normalization organises tables to remove redundancy and update anomalies by splitting data based
+      on functional dependencies.
+    explanation: |
+      **Anomalies** in an unnormalised table: insert (can't add a course with no students), update (a
+      teacher's phone stored in 50 rows must change in all 50), delete (deleting the last student loses
+      the course).
+
+      - **1NF**: atomic values, no repeating groups.
+      - **2NF**: 1NF + no **partial dependency** (non-key column depending on part of a composite key).
+      - **3NF**: 2NF + no **transitive dependency** (non-key depends on another non-key).
+      - **BCNF**: for every functional dependency X → Y, X is a super key.
+      - 4NF removes multi-valued dependencies; 5NF removes join dependencies.
+
+      **Denormalization** deliberately adds redundancy to speed up reads (reporting tables, caches),
+      accepting more expensive writes.
+    concepts:
+      - Functional dependency X → Y
+      - Partial vs transitive dependency
+      - 1NF, 2NF, 3NF, BCNF
+      - Lossless join and dependency preservation
+      - Denormalization for read performance
+    questions:
+      - q: What is normalization? Explain 1NF, 2NF and 3NF with an example.
+        difficulty: Medium
+        answer: |
+          Normalization structures tables to reduce redundancy and anomalies.
+
+          Start: `Enrollment(student_id, course_id, student_name, course_name, instructor, instructor_phone)`
+          with key `(student_id, course_id)`.
+
+          - **1NF**: each cell holds one value. ✔
+          - **2NF**: `student_name` depends only on `student_id`, `course_name` only on `course_id`
+            (partial dependencies). Split into `Student(student_id, student_name)`,
+            `Course(course_id, course_name, instructor, instructor_phone)`,
+            `Enrollment(student_id, course_id)`.
+          - **3NF**: `instructor_phone` depends on `instructor`, not on `course_id` (transitive). Split
+            `Instructor(instructor, phone)` and keep `Course(course_id, course_name, instructor)`.
+        follow_ups:
+          - What is the difference between 3NF and BCNF?
+          - When would you denormalize?
+      - q: What is BCNF and how does it differ from 3NF?
+        difficulty: Hard
+        answer: |
+          A table is in BCNF if for every non-trivial functional dependency X → Y, X is a super key.
+          3NF relaxes this: X → Y is also allowed if Y is a **prime attribute** (part of some candidate key).
+          Example: `Teaching(student, subject, teacher)` with `teacher → subject` and key
+          `(student, subject)`. It is in 3NF (subject is prime) but not BCNF (teacher isn't a super key).
+          Decomposing to BCNF can lose dependency preservation, which is why 3NF is often the target.
+        follow_ups:
+          - Is every BCNF table in 3NF?
+          - What is a lossless decomposition?
+      - q: What is denormalization, and when is it appropriate?
+        difficulty: Medium
+        answer: |
+          Intentionally storing redundant data to avoid expensive joins, for example storing
+          `order_total` on orders or `comment_count` on posts. Appropriate for read-heavy workloads,
+          analytics and reporting, when you can keep the copies consistent (triggers, application
+          logic or batch jobs) and accept slower or more complex writes.
+        follow_ups:
+          - How would you keep a denormalized counter consistent under concurrent writes?
+
+  - title: ACID Properties
+    difficulty: Medium
+    overview: >
+      ACID describes the guarantees a transaction gives: Atomicity, Consistency, Isolation and
+      Durability.
+    explanation: |
+      - **Atomicity**: all operations in a transaction succeed, or none do. Implemented with undo logs
+        / rollback.
+      - **Consistency**: a transaction moves the database from one valid state to another, respecting
+        constraints, cascades and triggers.
+      - **Isolation**: concurrent transactions don't see each other's intermediate states; the degree
+        is set by the isolation level. Implemented with locks or MVCC.
+      - **Durability**: once committed, changes survive crashes. Implemented with write-ahead logging
+        (WAL) flushed to disk before commit returns.
+    concepts:
+      - Atomicity via undo/rollback
+      - Consistency via constraints
+      - Isolation via locking or MVCC
+      - Durability via write-ahead logging
+      - BASE as the NoSQL counterpart
+    questions:
+      - q: Explain ACID properties with a bank transfer example.
+        difficulty: Easy
+        answer: |
+          Transfer ₹500 from A to B: `debit A; credit B`.
+          - **Atomicity**: if the credit fails, the debit is rolled back.
+          - **Consistency**: total money is unchanged; `balance >= 0` constraint holds.
+          - **Isolation**: another transaction reading balances mid-transfer doesn't see A debited but B
+            not yet credited.
+          - **Durability**: after "Transfer successful", a power cut doesn't undo it.
+        example: |
+          BEGIN;
+          UPDATE accounts SET balance = balance - 500 WHERE id = 'A';
+          UPDATE accounts SET balance = balance + 500 WHERE id = 'B';
+          COMMIT;   -- or ROLLBACK on any error
+        lang: sql
+        follow_ups:
+          - Which component of the database is responsible for each property?
+      - q: How does a database guarantee durability?
+        difficulty: Medium
+        answer: |
+          With **write-ahead logging (WAL)**: before changing data pages, the change is appended to a
+          log, and the log is flushed (`fsync`) to disk at commit. Data pages can be written lazily.
+          After a crash, the database replays the log (redo) for committed transactions and undoes
+          uncommitted ones. Checkpoints bound how much log must be replayed.
+        follow_ups:
+          - What is a checkpoint?
+          - What does synchronous_commit = off trade away in PostgreSQL?
+      - q: What is BASE and how does it relate to ACID?
+        difficulty: Medium
+        answer: |
+          **B**asically **A**vailable, **S**oft state, **E**ventual consistency: the model many
+          distributed NoSQL stores adopt. Instead of strict isolation and immediate consistency, replicas
+          converge over time, favouring availability and partition tolerance (CAP theorem).
+        follow_ups:
+          - Explain the CAP theorem.
+
+  - title: Transactions
+    difficulty: Medium
+    overview: >
+      A transaction is a logical unit of work that executes completely or not at all, moving through
+      well-defined states.
+    explanation: |
+      **States**: Active → Partially committed (last statement executed) → Committed; or Active →
+      Failed → Aborted (rolled back). After abort the transaction can be restarted or killed.
+
+      **Commands**: `BEGIN`, `COMMIT`, `ROLLBACK`, `SAVEPOINT name`, `ROLLBACK TO name`.
+
+      **Schedules**: a serial schedule runs transactions one after another. A schedule is
+      **serializable** if its result equals some serial schedule. Conflict serializability is checked
+      with a **precedence graph**: no cycle means conflict-serializable.
+    concepts:
+      - Transaction states
+      - Savepoints for partial rollback
+      - Serial vs serializable schedules
+      - Conflict serializability and precedence graphs
+      - Recoverable and cascadeless schedules
+    questions:
+      - q: What are the states of a transaction?
+        difficulty: Easy
+        answer: |
+          Active (executing), Partially committed (final statement done, changes in buffer), Committed
+          (changes permanent), Failed (an error occurred), Aborted (rolled back to the prior state).
+          Terminated is sometimes listed as the final state after commit or abort.
+        follow_ups:
+          - What happens to a transaction in the partially committed state during a crash?
+      - q: What is a conflict-serializable schedule, and how do you test for it?
+        difficulty: Hard
+        answer: |
+          Two operations conflict if they belong to different transactions, access the same item, and at
+          least one is a write (R-W, W-R, W-W). A schedule is conflict-serializable if swapping
+          non-conflicting adjacent operations can turn it into a serial schedule.
+
+          Test: build a precedence graph with an edge Ti → Tj when an operation of Ti conflicts with and
+          precedes one of Tj. The schedule is conflict-serializable if and only if the graph has no cycle.
+        follow_ups:
+          - What is view serializability?
+          - Why are cascading rollbacks a problem?
+      - q: What is a savepoint?
+        difficulty: Easy
+        answer: |
+          A named point inside a transaction you can roll back to without abandoning the whole transaction.
+        example: |
+          BEGIN;
+          INSERT INTO orders ...;
+          SAVEPOINT before_items;
+          INSERT INTO order_items ...;      -- fails
+          ROLLBACK TO before_items;          -- keep the order, retry items
+          COMMIT;
+        lang: sql
+        follow_ups:
+          - Do savepoints release locks taken after them?
+
+  - title: Indexing
+    difficulty: Medium
+    overview: >
+      An index is an auxiliary data structure that lets the database find rows without scanning the
+      whole table, at the cost of extra storage and slower writes.
+    explanation: |
+      Most relational indexes are **B+ trees**: balanced, with sorted keys and linked leaves, so they
+      support equality, range queries and `ORDER BY` in O(log n). **Hash indexes** support only equality.
+
+      - **Clustered index**: table rows are stored in index order; only one per table (InnoDB primary key).
+      - **Non-clustered (secondary) index**: separate structure pointing to rows.
+      - **Composite index** on `(a, b)`: usable for `a` alone or `a` and `b`, but not `b` alone
+        (leftmost-prefix rule).
+      - **Covering index**: contains every column the query needs, so the table isn't read.
+
+      Indexes slow `INSERT/UPDATE/DELETE` and use space. Index columns used in `WHERE`, `JOIN` and
+      `ORDER BY` with good selectivity; check with `EXPLAIN`.
+    concepts:
+      - B+ tree vs hash index
+      - Clustered vs non-clustered
+      - Composite indexes and the leftmost-prefix rule
+      - Covering indexes
+      - Selectivity and when the planner ignores an index
+    questions:
+      - q: What is an index and how does it improve performance?
+        difficulty: Easy
+        answer: |
+          An index is a sorted data structure (usually a B+ tree) that maps column values to row
+          locations. Instead of a full table scan (O(n)), the database walks the tree (O(log n)) to find
+          matching rows. Trade-offs: extra storage and slower writes, since every insert/update must also
+          update the index.
+        follow_ups:
+          - Why are B+ trees preferred over binary search trees for disk-based indexes?
+      - q: What is the difference between a clustered and a non-clustered index?
+        difficulty: Medium
+        answer: |
+          A clustered index determines the physical order of rows; the leaf level **is** the data, so there
+          can be only one. A non-clustered index is a separate structure whose leaves store the key and a
+          pointer (row id or primary key) to the row; a table can have many. Lookups through a
+          non-clustered index may need an extra step to fetch the row.
+        follow_ups:
+          - Does PostgreSQL have clustered indexes?
+      - q: When will a query not use an index even though one exists?
+        difficulty: Hard
+        answer: |
+          - A function or cast is applied to the column: `WHERE LOWER(email) = ...` (use an expression index).
+          - Leading wildcard: `LIKE '%abc'`.
+          - Composite index without its leftmost column in the filter.
+          - Low selectivity: the planner estimates most rows match, so a sequential scan is cheaper.
+          - Type mismatch between column and parameter.
+          - Stale statistics.
+        example: |
+          CREATE INDEX idx_users_email_lower ON users (LOWER(email));
+          EXPLAIN ANALYZE SELECT * FROM users WHERE LOWER(email) = 'a@b.com';
+        lang: sql
+        follow_ups:
+          - How do you read an EXPLAIN plan?
+          - How would you choose column order in a composite index?
+
+  - title: Joins
+    difficulty: Easy
+    overview: >
+      Joins combine rows from two or more tables based on a related column.
+    explanation: |
+      - **INNER JOIN**: only matching rows.
+      - **LEFT (OUTER) JOIN**: all rows from the left table, matches from the right or NULL.
+      - **RIGHT JOIN**: the mirror image.
+      - **FULL OUTER JOIN**: all rows from both, NULL where no match.
+      - **CROSS JOIN**: Cartesian product (every pair).
+      - **SELF JOIN**: a table joined to itself (employee → manager).
+
+      Internally, databases execute joins with **nested loop**, **hash join** or **merge join**
+      depending on sizes, indexes and sort order.
+    concepts:
+      - Inner, left, right, full outer, cross, self joins
+      - Join condition vs WHERE filter on outer joins
+      - Anti-join pattern (LEFT JOIN ... WHERE right.id IS NULL)
+      - Join algorithms - nested loop, hash, merge
+    questions:
+      - q: Explain the types of joins with an example.
+        difficulty: Easy
+        answer: |
+          With `employees(id, name, dept_id)` and `departments(id, name)`:
+          - INNER: employees that have a department.
+          - LEFT: all employees, department name or NULL.
+          - RIGHT: all departments, even with no employees.
+          - FULL: everything from both sides.
+        example: |
+          SELECT e.name, d.name AS dept
+          FROM employees e
+          LEFT JOIN departments d ON d.id = e.dept_id;
+        lang: sql
+        follow_ups:
+          - What does a CROSS JOIN of a 10-row and a 5-row table return?
+      - q: What is the difference between putting a condition in ON vs WHERE for a LEFT JOIN?
+        difficulty: Hard
+        answer: |
+          A condition in `ON` is applied while matching; unmatched left rows still appear with NULLs.
+          A condition in `WHERE` on the right table runs after the join and removes the NULL rows,
+          effectively turning the LEFT JOIN into an INNER JOIN.
+        example: |
+          -- All customers, with only their 2025 orders (or NULL)
+          SELECT c.name, o.id FROM customers c
+          LEFT JOIN orders o ON o.customer_id = c.id AND o.year = 2025;
+
+          -- Only customers who have 2025 orders
+          SELECT c.name, o.id FROM customers c
+          LEFT JOIN orders o ON o.customer_id = c.id
+          WHERE o.year = 2025;
+        lang: sql
+        follow_ups:
+          - How would you find customers with no orders?
+      - q: What join algorithms do databases use?
+        difficulty: Hard
+        answer: |
+          - **Nested loop**: for each outer row, look up inner rows (fast with an index on the inner side
+            or small inputs).
+          - **Hash join**: build a hash table on the smaller input, probe with the larger; good for large
+            unsorted equi-joins.
+          - **Merge join**: both inputs sorted on the key, walk them together; good when already sorted
+            or indexed.
+        follow_ups:
+          - Which algorithm works for non-equality join conditions?
+
+  - title: Constraints
+    difficulty: Easy
+    overview: >
+      Constraints are rules the database enforces on column values to keep data valid.
+    explanation: |
+      - `NOT NULL`: a value is required.
+      - `UNIQUE`: no duplicate values.
+      - `PRIMARY KEY`: unique and not null.
+      - `FOREIGN KEY`: value must exist in the referenced table.
+      - `CHECK`: a boolean expression must hold (`CHECK (age >= 18)`).
+      - `DEFAULT`: value used when none is supplied.
+
+      Constraints enforced in the database protect data from every code path (scripts, admin tools,
+      other services), unlike validation that lives only in the application.
+    concepts:
+      - Entity integrity (primary key)
+      - Referential integrity (foreign key)
+      - Domain integrity (types, CHECK, NOT NULL)
+      - Deferrable constraints
+    questions:
+      - q: What constraints are available in SQL? Give an example of each.
+        difficulty: Easy
+        answer: |
+          NOT NULL, UNIQUE, PRIMARY KEY, FOREIGN KEY, CHECK and DEFAULT.
+        example: |
+          CREATE TABLE users (
+            id        BIGSERIAL PRIMARY KEY,
+            email     TEXT NOT NULL UNIQUE,
+            age       INT CHECK (age >= 13),
+            role      TEXT NOT NULL DEFAULT 'student',
+            school_id BIGINT REFERENCES schools(id)
+          );
+        lang: sql
+        follow_ups:
+          - Why validate in the database if the API already validates input?
+      - q: What is a deferrable constraint?
+        difficulty: Hard
+        answer: |
+          A constraint whose check can be postponed to the end of the transaction (`DEFERRABLE INITIALLY
+          DEFERRED`). Useful when rows reference each other circularly, or when swapping unique values
+          between two rows, where intermediate states would violate the constraint.
+        follow_ups:
+          - Which constraint types can be deferred in PostgreSQL?
+
+  - title: Deadlocks
+    difficulty: Medium
+    overview: >
+      A deadlock happens when transactions wait on each other's locks in a cycle, so none can proceed.
+    explanation: |
+      Example: T1 locks row A then wants B; T2 locks B then wants A. Both wait forever.
+
+      Databases **detect** deadlocks by building a wait-for graph and looking for cycles, then abort
+      one transaction (the victim), which the application should retry.
+
+      **Prevention** in application code: acquire locks in a consistent order, keep transactions
+      short, touch fewer rows, use appropriate isolation levels and indexes (so fewer rows are locked),
+      and use `NOWAIT` / `lock_timeout` where appropriate.
+
+      Classic DBMS schemes: **wait-die** and **wound-wait** use transaction timestamps to decide who
+      waits and who is rolled back.
+    concepts:
+      - Four Coffman conditions apply here too
+      - Wait-for graph detection
+      - Victim selection and retry
+      - Consistent lock ordering
+      - Wait-die vs wound-wait
+    questions:
+      - q: What is a deadlock in a database and how is it handled?
+        difficulty: Medium
+        answer: |
+          Two or more transactions each hold a lock the other needs. The DBMS runs deadlock detection
+          (wait-for graph cycle), aborts one victim with an error (for example PostgreSQL's
+          `deadlock detected`), and releases its locks so others proceed. The application catches the
+          error and retries the transaction.
+        follow_ups:
+          - How would you reproduce a deadlock with two SQL sessions?
+          - How do you decide which transaction to abort?
+      - q: How can you prevent deadlocks in application code?
+        difficulty: Medium
+        answer: |
+          Always lock rows in the same order (for example by ascending id), keep transactions short and
+          avoid user interaction inside them, update fewer rows per transaction, index foreign keys so
+          fewer rows are locked, and use `SELECT ... FOR UPDATE` deliberately rather than relying on
+          lock upgrades.
+        example: |
+          -- Transfer: lock both accounts in id order to avoid deadlock
+          SELECT * FROM accounts WHERE id IN (:a, :b) ORDER BY id FOR UPDATE;
+        lang: sql
+        follow_ups:
+          - Explain wait-die vs wound-wait.
+
+  - title: Concurrency Control
+    difficulty: Hard
+    overview: >
+      Concurrency control lets many transactions run at once while keeping results correct.
+    explanation: |
+      **Problems without it**: lost update, dirty read, non-repeatable read, phantom read.
+
+      **Lock-based**: shared (S) locks for reads, exclusive (X) locks for writes. **Two-phase locking
+      (2PL)**: a growing phase acquires locks, a shrinking phase releases them; guarantees conflict
+      serializability. **Strict 2PL** holds write locks until commit, avoiding cascading aborts.
+
+      **Timestamp ordering**: each transaction gets a timestamp; operations that would violate
+      timestamp order are rolled back.
+
+      **MVCC** (PostgreSQL, InnoDB): writers create new row versions; readers see a snapshot, so readers
+      don't block writers and vice versa.
+
+      **Optimistic concurrency** in applications: a `version` column checked on update
+      (`UPDATE ... WHERE id = ? AND version = ?`).
+    concepts:
+      - Lost update, dirty read, non-repeatable read, phantom read
+      - Shared and exclusive locks
+      - Two-phase locking and strict 2PL
+      - MVCC snapshots
+      - Optimistic vs pessimistic locking
+    questions:
+      - q: What is two-phase locking?
+        difficulty: Hard
+        answer: |
+          A protocol where each transaction has a **growing phase** (acquires locks, releases none) and a
+          **shrinking phase** (releases locks, acquires none). It guarantees conflict-serializable
+          schedules but can deadlock. **Strict 2PL** keeps exclusive locks until commit/abort, preventing
+          cascading rollbacks; **rigorous 2PL** keeps all locks until the end.
+        follow_ups:
+          - Does 2PL prevent deadlocks?
+      - q: What is MVCC?
+        difficulty: Hard
+        answer: |
+          Multi-Version Concurrency Control keeps several versions of a row. A write creates a new version
+          stamped with the transaction id; a reader sees the versions visible to its snapshot. Readers never
+          block writers and writers never block readers. Old versions are cleaned up later (VACUUM in
+          PostgreSQL, purge in InnoDB).
+        follow_ups:
+          - Why does PostgreSQL need VACUUM?
+          - Can MVCC still produce write skew?
+      - q: What is the difference between optimistic and pessimistic locking?
+        difficulty: Medium
+        answer: |
+          **Pessimistic**: lock the row before working on it (`SELECT ... FOR UPDATE`); others wait.
+          Good when conflicts are frequent. **Optimistic**: don't lock; at write time check that nobody
+          changed the row (version column or timestamp), and retry if they did. Good when conflicts are rare.
+        example: |
+          UPDATE products
+          SET stock = stock - 1, version = version + 1
+          WHERE id = 42 AND version = 7;   -- 0 rows updated means someone else won; retry
+        lang: sql
+        follow_ups:
+          - Which would you use for a flash sale with limited stock?
+
+  - title: Isolation Levels
+    difficulty: Hard
+    overview: >
+      Isolation levels trade correctness for concurrency by defining which anomalies a transaction may
+      observe.
+    explanation: |
+      | Level | Dirty read | Non-repeatable read | Phantom |
+      |---|---|---|---|
+      | Read Uncommitted | possible | possible | possible |
+      | Read Committed | no | possible | possible |
+      | Repeatable Read | no | no | possible (standard) |
+      | Serializable | no | no | no |
+
+      - **Dirty read**: reading another transaction's uncommitted change.
+      - **Non-repeatable read**: reading the same row twice gives different values.
+      - **Phantom read**: re-running a range query returns new rows.
+
+      Defaults: PostgreSQL and Oracle use Read Committed; MySQL InnoDB uses Repeatable Read (with gap
+      locks that prevent most phantoms). PostgreSQL's Repeatable Read is snapshot isolation and prevents
+      phantoms but allows **write skew**; its Serializable (SSI) prevents that too.
+    concepts:
+      - Dirty, non-repeatable and phantom reads
+      - Four ANSI isolation levels
+      - Snapshot isolation and write skew
+      - Database defaults differ
+    questions:
+      - q: Explain the four isolation levels and the anomalies each allows.
+        difficulty: Hard
+        answer: |
+          Read Uncommitted allows dirty reads; Read Committed prevents them but allows non-repeatable reads;
+          Repeatable Read prevents those but (per the standard) allows phantoms; Serializable behaves as if
+          transactions ran one at a time. Higher levels mean more locking or more aborted transactions.
+        follow_ups:
+          - What is the default isolation level in PostgreSQL and MySQL?
+      - q: What is write skew? Give an example.
+        difficulty: Hard
+        answer: |
+          Two transactions read overlapping data, make decisions, and write to **different** rows, so
+          neither sees a conflict, but together they break a rule. Example: at least one doctor must be on
+          call. Alice and Bob both check "2 on call", both remove themselves, and now zero are on call.
+          Snapshot isolation allows it; Serializable or explicit `SELECT ... FOR UPDATE` prevents it.
+        follow_ups:
+          - How would you fix this without Serializable isolation?
+      - q: What is the difference between a non-repeatable read and a phantom read?
+        difficulty: Medium
+        answer: |
+          A non-repeatable read is about an **existing row's value** changing between two reads (someone
+          updated it). A phantom read is about the **set of rows** matching a condition changing (someone
+          inserted or deleted a matching row).
+        follow_ups:
+          - Which locks prevent phantoms?
+
+  - title: Database Architecture
+    difficulty: Medium
+    overview: >
+      How a DBMS is structured internally and how applications connect to it (1-tier, 2-tier, 3-tier).
+    explanation: |
+      **Deployment tiers**:
+      - 1-tier: database and user on the same machine.
+      - 2-tier: client application talks directly to the database server.
+      - 3-tier: client → application server → database. Standard for web apps; the database is never
+        exposed to clients.
+
+      **Internal components**: query processor (parser, optimizer, executor), storage manager (buffer
+      pool, file manager), transaction manager (concurrency control, recovery/log manager), and catalog.
+
+      A query is parsed into a tree, rewritten, optimised into a cost-based plan using statistics, and
+      executed against pages in the buffer pool.
+    concepts:
+      - 1-tier, 2-tier, 3-tier architectures
+      - Query processor and optimizer
+      - Buffer pool and storage manager
+      - Transaction and recovery manager
+      - Connection pooling
+    questions:
+      - q: Explain the 2-tier and 3-tier DBMS architectures.
+        difficulty: Easy
+        answer: |
+          2-tier: the client (desktop app) connects directly to the database; simple but every client needs
+          credentials and business logic is duplicated. 3-tier: clients talk to an application server
+          (API) which talks to the database. Better security, scalability and a single place for business
+          rules. Web applications use 3-tier.
+        follow_ups:
+          - Why shouldn't a mobile app connect directly to your database?
+      - q: What happens when you run a SQL query?
+        difficulty: Medium
+        answer: |
+          1. **Parse**: syntax check, build a parse tree.
+          2. **Analyse/rewrite**: resolve tables and columns, apply views and rules.
+          3. **Optimise**: generate candidate plans (join order, index vs scan), estimate cost from
+             statistics, choose the cheapest.
+          4. **Execute**: run the plan, reading pages through the buffer pool, taking locks or snapshots.
+          5. **Return** rows to the client.
+        follow_ups:
+          - What statistics does the optimizer use?
+      - q: Why use a connection pool?
+        difficulty: Medium
+        answer: |
+          Opening a database connection is expensive (TCP, auth, a backend process in PostgreSQL), and the
+          database supports a limited number of connections. A pool keeps a set of open connections and
+          lends them to requests, reducing latency and protecting the database from overload. Examples:
+          HikariCP, SQLAlchemy's pool, PgBouncer.
+        follow_ups:
+          - How would you size a connection pool?
+
+  - title: SQL vs NoSQL
+    difficulty: Medium
+    overview: >
+      Relational databases use fixed schemas and joins with strong consistency; NoSQL databases trade
+      some of that for flexible schemas and horizontal scale.
+    explanation: |
+      **NoSQL families**:
+      - Document (MongoDB): JSON-like documents, flexible schema.
+      - Key-value (Redis, DynamoDB): fast lookups by key.
+      - Wide-column (Cassandra): huge write throughput, partitioned by key.
+      - Graph (Neo4j): relationships as first-class data.
+
+      Choose **SQL** for structured data with relationships, complex queries and transactions (payments,
+      inventory). Choose **NoSQL** for flexible or rapidly changing schemas, very high write volume,
+      simple access patterns by key, or massive horizontal scale. Many systems use both (Postgres for
+      orders, Redis for cache, Elasticsearch for search).
+    concepts:
+      - Schema-on-write vs schema-on-read
+      - Vertical vs horizontal scaling
+      - CAP theorem and eventual consistency
+      - Data modelling by access pattern in NoSQL
+      - Polyglot persistence
+    questions:
+      - q: What is the difference between SQL and NoSQL databases?
+        difficulty: Easy
+        answer: |
+          | SQL | NoSQL |
+          |---|---|
+          | Tables with fixed schema | Documents, key-value, column, graph |
+          | Joins, complex queries | Queries by key or document; few joins |
+          | ACID transactions | Often eventual consistency (many now support transactions) |
+          | Scales vertically; sharding is harder | Designed to scale horizontally |
+          | PostgreSQL, MySQL | MongoDB, Redis, Cassandra |
+        follow_ups:
+          - Can MongoDB do multi-document transactions?
+      - q: When would you choose MongoDB over PostgreSQL?
+        difficulty: Medium
+        answer: |
+          When data is naturally document-shaped and read as a whole (product catalogue with varying
+          attributes, CMS content, event logs), the schema changes often, relationships are few, and you
+          need easy horizontal scaling. Prefer PostgreSQL when you need joins, strict integrity and
+          multi-row transactions; PostgreSQL's JSONB also covers many semi-structured needs.
+        follow_ups:
+          - How do you model a one-to-many relationship in MongoDB?
+      - q: Explain the CAP theorem.
+        difficulty: Medium
+        answer: |
+          In a distributed data store, when a network **P**artition happens you must choose between
+          **C**onsistency (every read sees the latest write or errors) and **A**vailability (every request
+          gets a response, possibly stale). CP systems (HBase, MongoDB with majority writes) refuse some
+          requests; AP systems (Cassandra, DynamoDB defaults) answer with possibly stale data. Without a
+          partition you can have both; PACELC adds the latency/consistency trade-off in normal operation.
+        follow_ups:
+          - Is a single-node PostgreSQL CA?

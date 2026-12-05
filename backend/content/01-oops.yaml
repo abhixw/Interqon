@@ -1,0 +1,745 @@
+slug: oops
+name: Object-Oriented Programming
+short_name: OOPS
+position: 1
+description: >
+  The four pillars, class design and the principles interviewers use to judge how you
+  structure code. Examples are in Java, the language most placement interviews use for OOP.
+topics:
+  - title: Classes and Objects
+    difficulty: Easy
+    overview: >
+      A class is a blueprint that defines state (fields) and behaviour (methods); an object
+      is a concrete instance of that blueprint living in memory.
+    explanation: |
+      A **class** describes what every object of a kind has and can do. Creating an object with
+      `new` allocates memory on the heap, runs a constructor, and returns a reference to it.
+
+      Each object has its own copy of instance fields, while methods are shared code that act on
+      the object they are called on (`this`). Two references can point at the same object, so
+      changing it through one is visible through the other.
+
+      Interviewers use this topic to check vocabulary: instance vs reference, heap vs stack,
+      and the difference between `==` (same reference) and `equals()` (logically equal).
+    concepts:
+      - A class is a type; an object is a value of that type at runtime
+      - Fields hold state, methods define behaviour, constructors initialise state
+      - References live on the stack (for locals); objects live on the heap
+      - "`==` compares references; `equals()` compares logical equality"
+      - Override `equals()` and `hashCode()` together
+    questions:
+      - q: What is the difference between a class and an object?
+        difficulty: Easy
+        answer: |
+          A class is a definition: it declares fields and methods but holds no data by itself.
+          An object is an instance created from the class at runtime, with its own values for the
+          fields. One class can produce many objects. Analogy: the class is the architectural
+          plan, objects are the houses built from it.
+        example: |
+          class Car {
+              String model;
+              int speed;
+              void accelerate(int delta) { speed += delta; }
+          }
+
+          Car a = new Car();   // object 1
+          Car b = new Car();   // object 2, independent state
+          a.accelerate(20);    // only a.speed changes
+        lang: java
+        follow_ups:
+          - Where is the object stored in memory, and where is the reference stored?
+          - What happens to an object when no references point to it?
+      - q: What is the difference between == and equals() in Java?
+        difficulty: Easy
+        answer: |
+          `==` checks whether two references point to the same object. `equals()` checks logical
+          equality as defined by the class. The default `Object.equals()` is the same as `==`, so
+          classes such as `String` override it to compare contents.
+
+          If you override `equals()`, also override `hashCode()`: equal objects must have equal
+          hash codes, or they will misbehave in `HashMap` and `HashSet`.
+        example: |
+          String x = new String("hi");
+          String y = new String("hi");
+          x == y;        // false: two different objects
+          x.equals(y);   // true: same characters
+        lang: java
+        follow_ups:
+          - Why must hashCode() change when equals() is overridden?
+          - Why does "hi" == "hi" often return true for string literals?
+      - q: How many ways can you create an object in Java?
+        difficulty: Medium
+        answer: |
+          1. `new` keyword (most common).
+          2. Reflection: `Class.forName("X").getDeclaredConstructor().newInstance()`.
+          3. `clone()` on an object whose class implements `Cloneable`.
+          4. Deserialization (`ObjectInputStream.readObject()`), which does not call the constructor.
+          5. Factory methods and builders, which still use `new` internally.
+        follow_ups:
+          - Which of these bypass the constructor?
+          - Why might a singleton break under deserialization or reflection?
+
+  - title: Inheritance
+    difficulty: Easy
+    overview: >
+      Inheritance lets a class reuse and extend another class's fields and methods, modelling an
+      "is-a" relationship.
+    explanation: |
+      A **subclass** (`extends`) inherits the accessible members of its **superclass** and can add
+      new ones or override existing behaviour. It enables code reuse and is the basis for runtime
+      polymorphism.
+
+      Types: single, multilevel (A → B → C), hierarchical (one parent, many children). Java does not
+      allow multiple inheritance of classes (to avoid the diamond problem) but a class can implement
+      many interfaces. C++ allows multiple inheritance and solves the diamond with `virtual` base classes.
+
+      Constructors are not inherited. A subclass constructor always calls a superclass constructor
+      first, explicitly with `super(...)` or implicitly with `super()`.
+    concepts:
+      - Models an 'is-a' relationship; use only when the subtype truly is a kind of the parent
+      - "Types: single, multilevel, hierarchical; multiple via interfaces in Java"
+      - super calls the parent constructor or parent method
+      - Private members are not accessible in the subclass
+      - Overuse leads to fragile base classes; prefer composition when unsure
+    questions:
+      - q: What is inheritance and why is it used?
+        difficulty: Easy
+        answer: |
+          Inheritance is a mechanism where a class acquires the properties and behaviour of another
+          class. It is used for code reuse, to model "is-a" hierarchies, and to enable runtime
+          polymorphism, where a parent reference can hold a child object and call the child's
+          overridden methods.
+        example: |
+          class Animal {
+              void eat() { System.out.println("eating"); }
+          }
+          class Dog extends Animal {
+              void bark() { System.out.println("woof"); }
+          }
+          Dog d = new Dog();
+          d.eat();   // inherited
+          d.bark();  // own method
+        lang: java
+        follow_ups:
+          - Is a private method inherited?
+          - What is the order of constructor calls in multilevel inheritance?
+      - q: Why doesn't Java support multiple inheritance with classes?
+        difficulty: Medium
+        answer: |
+          Because of the **diamond problem**: if classes B and C both extend A and override `m()`,
+          and D extends both B and C, it is ambiguous which `m()` D inherits. Java avoids the ambiguity
+          by allowing only one superclass. Multiple inheritance of type is still possible through
+          interfaces; if two interfaces provide the same `default` method, the implementing class must
+          override it and choose explicitly (`B.super.m()`).
+        follow_ups:
+          - How does C++ resolve the diamond problem?
+          - What happens if two interfaces have default methods with the same signature?
+      - q: What is the difference between method overriding and method hiding?
+        difficulty: Hard
+        answer: |
+          Overriding applies to **instance** methods: the method that runs is chosen at runtime by
+          the object's actual type. Hiding applies to **static** methods: a subclass static method
+          with the same signature hides the parent's, and which one runs depends on the reference
+          type at compile time, not the object.
+        example: |
+          class P { static void s() { print("P"); } void i() { print("P"); } }
+          class C extends P { static void s() { print("C"); } void i() { print("C"); } }
+          P ref = new C();
+          ref.s();  // "P"  (hidden, resolved by reference type)
+          ref.i();  // "C"  (overridden, resolved by object type)
+        lang: java
+        follow_ups:
+          - Can a static method be overridden?
+          - Are fields overridden or hidden?
+
+  - title: Polymorphism
+    difficulty: Medium
+    overview: >
+      Polymorphism means one interface, many implementations: the same call behaves differently
+      depending on the type involved.
+    explanation: |
+      **Compile-time (static) polymorphism** is method overloading: several methods share a name but
+      differ in parameter list, and the compiler picks one.
+
+      **Runtime (dynamic) polymorphism** is method overriding: a parent reference points to a child
+      object and the JVM chooses the child's version at runtime via dynamic dispatch (virtual method
+      table). This lets you write code against an abstraction (`Shape`) and add new types (`Hexagon`)
+      without changing callers, which is the Open/Closed Principle in practice.
+    concepts:
+      - "Compile-time: overloading, resolved by the compiler"
+      - "Runtime: overriding, resolved by dynamic dispatch"
+      - Upcasting (child to parent reference) is implicit and safe
+      - Downcasting needs an explicit cast and can throw ClassCastException
+      - Enables coding to interfaces instead of concrete classes
+    questions:
+      - q: What are the types of polymorphism? Give an example of each.
+        difficulty: Easy
+        answer: |
+          - **Compile-time** (overloading): `add(int, int)` and `add(double, double)`.
+          - **Runtime** (overriding): `Shape s = new Circle(); s.area();` runs `Circle.area()`.
+        example: |
+          abstract class Shape { abstract double area(); }
+          class Circle extends Shape {
+              double r; Circle(double r) { this.r = r; }
+              double area() { return Math.PI * r * r; }
+          }
+          class Square extends Shape {
+              double a; Square(double a) { this.a = a; }
+              double area() { return a * a; }
+          }
+          for (Shape s : List.of(new Circle(1), new Square(2)))
+              System.out.println(s.area());   // each calls its own area()
+        lang: java
+        follow_ups:
+          - How does the JVM decide which overridden method to call?
+          - Is operator overloading supported in Java?
+      - q: How does dynamic method dispatch work internally?
+        difficulty: Hard
+        answer: |
+          Each class has a virtual method table (vtable) mapping method signatures to implementations.
+          An object header points to its class. When `ref.method()` is called on a non-final, non-static,
+          non-private method, the JVM looks up the method in the vtable of the object's runtime class,
+          not the reference's declared class. The JIT often optimises monomorphic call sites by inlining.
+        follow_ups:
+          - Why can't private, static or final methods be dynamically dispatched?
+          - What is the cost of a virtual call compared with a direct call?
+      - q: Can we achieve runtime polymorphism with data members?
+        difficulty: Medium
+        answer: |
+          No. Fields are resolved by the reference type at compile time. If parent and child both
+          declare `name`, `Parent p = new Child(); p.name` returns the parent's field. Only methods are
+          overridden; fields are hidden.
+        follow_ups:
+          - How would you expose the child's value polymorphically?
+
+  - title: Encapsulation
+    difficulty: Easy
+    overview: >
+      Encapsulation bundles data with the methods that operate on it and restricts direct access to
+      the data, so an object controls its own state.
+    explanation: |
+      Make fields `private` and expose behaviour or controlled accessors. The object can then enforce
+      **invariants** (a bank balance never goes negative) and change its internal representation
+      without breaking callers.
+
+      Encapsulation is not "add getters and setters for every field". A class with public setters for
+      everything has no invariants. Good encapsulation exposes intent-revealing methods (`deposit()`,
+      `withdraw()`) instead.
+    concepts:
+      - Access modifiers private, default (package), protected, public
+      - Invariants are enforced inside the class
+      - Data hiding is the mechanism; encapsulation is the design goal
+      - Immutable classes are the strongest form of encapsulation
+    questions:
+      - q: What is encapsulation? How do you achieve it in Java?
+        difficulty: Easy
+        answer: |
+          Encapsulation is wrapping state and behaviour together and hiding internal state from
+          outside access. In Java: declare fields `private`, provide public methods that validate
+          input before changing state, and expose only what callers need.
+        example: |
+          public class Account {
+              private long balance;
+              public void deposit(long amt) {
+                  if (amt <= 0) throw new IllegalArgumentException("amount must be positive");
+                  balance += amt;
+              }
+              public void withdraw(long amt) {
+                  if (amt > balance) throw new IllegalStateException("insufficient funds");
+                  balance -= amt;
+              }
+              public long getBalance() { return balance; }
+          }
+        lang: java
+        follow_ups:
+          - What is the difference between encapsulation and abstraction?
+          - Why is a public setter for balance a bad idea here?
+      - q: How do you make a class immutable?
+        difficulty: Medium
+        answer: |
+          1. Declare the class `final` (no subclass can add mutability).
+          2. Make all fields `private final`.
+          3. No setters.
+          4. Initialise everything in the constructor.
+          5. Make **defensive copies** of mutable inputs and outputs (lists, dates, arrays).
+
+          Benefits: thread-safe without locks, safe to share and cache, safe as map keys.
+        example: |
+          public final class Student {
+              private final String name;
+              private final List<String> courses;
+              public Student(String name, List<String> courses) {
+                  this.name = name;
+                  this.courses = List.copyOf(courses);   // defensive copy
+              }
+              public List<String> getCourses() { return courses; } // already unmodifiable
+          }
+        lang: java
+        follow_ups:
+          - Why is String immutable in Java?
+          - What goes wrong if you skip the defensive copy?
+
+  - title: Abstraction
+    difficulty: Easy
+    overview: >
+      Abstraction shows only the essential behaviour of something and hides how it is implemented.
+    explanation: |
+      Callers depend on **what** an object does, not **how**. `List.add()` works the same whether the
+      list is an `ArrayList` or a `LinkedList`. In Java, abstraction is expressed with abstract classes
+      and interfaces.
+
+      Abstraction is a design-level idea (choosing the right interface); encapsulation is an
+      implementation-level idea (hiding the data behind that interface). They work together.
+    concepts:
+      - Hide implementation details, expose a contract
+      - Achieved with interfaces and abstract classes
+      - Reduces coupling and lets implementations change freely
+      - Abstraction is about design; encapsulation is about hiding state
+    questions:
+      - q: What is the difference between abstraction and encapsulation?
+        difficulty: Easy
+        answer: |
+          Abstraction decides **what** to expose: the operations a user needs (`car.start()`).
+          Encapsulation decides **how** to protect the internals: private fields and controlled
+          access (`fuelLevel` is private). Abstraction is achieved with interfaces/abstract classes;
+          encapsulation with access modifiers.
+        follow_ups:
+          - Give a real-world example that shows both.
+          - Can you have encapsulation without abstraction?
+      - q: Give an example of abstraction from a real system.
+        difficulty: Medium
+        answer: |
+          JDBC: your code calls `Connection`, `PreparedStatement` and `ResultSet` interfaces. Whether the
+          driver underneath talks to PostgreSQL or MySQL is hidden. Swapping databases means changing
+          the driver and URL, not your data-access code.
+        example: |
+          interface PaymentGateway { Receipt charge(Money amount, Card card); }
+          class StripeGateway implements PaymentGateway { ... }
+          class RazorpayGateway implements PaymentGateway { ... }
+
+          class Checkout {
+              private final PaymentGateway gateway;   // depends on the abstraction
+              Checkout(PaymentGateway g) { this.gateway = g; }
+          }
+        lang: java
+        follow_ups:
+          - How does this example relate to the Dependency Inversion Principle?
+
+  - title: Constructors
+    difficulty: Easy
+    overview: >
+      A constructor initialises a new object. It has the class's name, no return type, and runs once
+      per object creation.
+    explanation: |
+      If you write no constructor, Java supplies a **default no-argument constructor**. As soon as you
+      write any constructor, the default disappears.
+
+      Kinds: no-arg, parameterised, and copy constructors (Java has no built-in copy constructor; you
+      write one). `this(...)` calls another constructor in the same class (**constructor chaining**);
+      `super(...)` calls the parent's. Either must be the first statement.
+
+      Constructors can be `private` (singletons, factory methods, utility classes).
+    concepts:
+      - Same name as class, no return type, not inherited
+      - Default constructor exists only if you declare none
+      - this(...) and super(...) must be the first statement
+      - Private constructors enable singletons and static factories
+      - Initialisation order is static blocks, then instance initialisers, then constructor body
+    questions:
+      - q: Can a constructor be private? When would you use one?
+        difficulty: Easy
+        answer: |
+          Yes. A private constructor prevents other classes from instantiating the class directly.
+          Uses: the **Singleton** pattern, **static factory methods** (`Integer.valueOf`), and
+          utility classes with only static methods (`Math`, `Collections`).
+        example: |
+          public final class Config {
+              private static final Config INSTANCE = new Config();
+              private Config() { }                 // nobody else can call new Config()
+              public static Config get() { return INSTANCE; }
+          }
+        lang: java
+        follow_ups:
+          - How do you make a lazy singleton thread-safe?
+          - How can reflection break a singleton, and how do enums prevent it?
+      - q: What is constructor chaining?
+        difficulty: Medium
+        answer: |
+          Calling one constructor from another to avoid duplicating initialisation. `this(...)` chains
+          within the same class; `super(...)` chains to the parent. The call must be the first line,
+          so a constructor can use only one of them.
+        example: |
+          class Point {
+              int x, y;
+              Point() { this(0, 0); }
+              Point(int x, int y) { this.x = x; this.y = y; }
+          }
+        lang: java
+        follow_ups:
+          - What happens if the parent has no no-arg constructor and the child doesn't call super(...)?
+          - In what order do static blocks, instance blocks and constructors run?
+      - q: Can a constructor be final, static or abstract?
+        difficulty: Medium
+        answer: |
+          No to all three. `final` prevents overriding, but constructors are not inherited, so there is
+          nothing to override. `static` belongs to the class, but a constructor initialises an instance.
+          `abstract` means no body, but a constructor must run to create the object.
+        follow_ups:
+          - Can an abstract class have a constructor? Why?
+
+  - title: Method Overloading and Overriding
+    difficulty: Medium
+    overview: >
+      Overloading gives one name several parameter lists within a class; overriding replaces an
+      inherited method's behaviour in a subclass.
+    explanation: |
+      | | Overloading | Overriding |
+      |---|---|---|
+      | Where | Same class (or subclass) | Subclass |
+      | Signature | Must differ in parameters | Must be the same |
+      | Return type | Can differ | Same or covariant (subtype) |
+      | Resolved | Compile time | Runtime |
+      | Access | Any | Same or less restrictive |
+      | Exceptions | Any | Same, narrower, or unchecked only |
+
+      Use `@Override` so the compiler catches signature mistakes. Overloading on return type alone is
+      not allowed because the compiler couldn't choose a method from a call like `f(1);`.
+    concepts:
+      - Overloading resolved at compile time from argument types
+      - Overriding resolved at runtime from the object's type
+      - Covariant return types are allowed when overriding
+      - Overriding cannot reduce visibility or widen checked exceptions
+      - static, private and final methods can't be overridden
+    questions:
+      - q: What is the difference between overloading and overriding?
+        difficulty: Easy
+        answer: |
+          Overloading: same method name, different parameter list, chosen at compile time. Overriding:
+          a subclass redefines a parent method with the same signature, chosen at runtime based on the
+          object. Overloading increases convenience; overriding enables polymorphism.
+        example: |
+          class Calc {
+              int add(int a, int b) { return a + b; }            // overload 1
+              double add(double a, double b) { return a + b; }   // overload 2
+          }
+          class Animal { String sound() { return "..."; } }
+          class Cat extends Animal {
+              @Override String sound() { return "meow"; }        // override
+          }
+        lang: java
+        follow_ups:
+          - Can you overload main()? Which one does the JVM call?
+          - Can you override a method and throw a broader checked exception?
+      - q: Which overloaded method is called for print(null) if print(Object) and print(String) exist?
+        difficulty: Hard
+        answer: |
+          `print(String)`. Overload resolution picks the **most specific** applicable method; `String` is
+          more specific than `Object`. If you add `print(Integer)` too, the call becomes ambiguous and
+          fails to compile, because neither `String` nor `Integer` is more specific than the other.
+        follow_ups:
+          - How do widening, boxing and varargs rank in overload resolution?
+      - q: What are covariant return types?
+        difficulty: Medium
+        answer: |
+          An overriding method may return a subtype of the parent method's return type. For example,
+          `Animal reproduce()` in the parent can be overridden as `Dog reproduce()` in `Dog`, so callers
+          holding a `Dog` don't need a cast.
+        follow_ups:
+          - Do covariant return types work with primitives?
+
+  - title: Abstract Classes and Interfaces
+    difficulty: Medium
+    overview: >
+      Both define contracts that subclasses fulfil. Abstract classes share state and code; interfaces
+      define capabilities a class can mix in.
+    explanation: |
+      An **abstract class** can have fields, constructors, concrete and abstract methods. A class
+      extends only one.
+
+      An **interface** (Java 8+) can have abstract, `default`, `static` and (Java 9+) `private`
+      methods, and only `public static final` constants. A class can implement many.
+
+      Rule of thumb: use an abstract class for a family of closely related types that share code and
+      state ("is-a"); use an interface for a capability that unrelated classes can have ("can-do":
+      `Comparable`, `Runnable`, `Serializable`).
+    concepts:
+      - Abstract class can hold state and constructors; interface cannot hold instance state
+      - One superclass, many interfaces
+      - default methods let interfaces evolve without breaking implementers
+      - Functional interfaces have one abstract method and work with lambdas
+      - Marker interfaces have no methods (Serializable, Cloneable)
+    questions:
+      - q: What is the difference between an abstract class and an interface?
+        difficulty: Medium
+        answer: |
+          | Abstract class | Interface |
+          |---|---|
+          | Can have instance fields and constructors | Only constants |
+          | Abstract and concrete methods | Abstract, default, static, private methods |
+          | Any access modifier | Methods are public by default |
+          | Single inheritance (`extends`) | Multiple (`implements`) |
+          | Models "is-a" with shared code | Models a capability |
+        follow_ups:
+          - When would you choose an abstract class over an interface with default methods?
+          - Why were default methods added in Java 8?
+      - q: Can we instantiate an abstract class? Can it have a constructor?
+        difficulty: Easy
+        answer: |
+          You can't instantiate it directly with `new`. It can have a constructor, which runs when a
+          concrete subclass is created (via `super(...)`), to initialise the shared fields. You can also
+          create an anonymous subclass inline: `new Shape() { double area() { return 0; } }`.
+        follow_ups:
+          - Can an abstract class have no abstract methods? Why would you do that?
+      - q: What is a functional interface?
+        difficulty: Medium
+        answer: |
+          An interface with exactly one abstract method, which can be implemented with a lambda or method
+          reference. `@FunctionalInterface` makes the compiler enforce the rule. Examples: `Runnable`,
+          `Comparator<T>`, `Function<T,R>`, `Predicate<T>`.
+        example: |
+          @FunctionalInterface
+          interface Validator { boolean validate(String s); }
+
+          Validator notEmpty = s -> !s.isBlank();
+          notEmpty.validate("hi");   // true
+        lang: java
+        follow_ups:
+          - Can a functional interface have default methods?
+
+  - title: Static Keyword
+    difficulty: Easy
+    overview: >
+      static members belong to the class rather than to any object; there is one copy shared by all
+      instances.
+    explanation: |
+      - **Static variable**: one shared copy, e.g. a counter of created objects.
+      - **Static method**: called on the class (`Math.max`), can't use `this` or instance members
+        directly.
+      - **Static block**: runs once when the class is loaded; used for complex static initialisation.
+      - **Static nested class**: doesn't hold a reference to an outer instance.
+
+      Static state is effectively global state: it makes testing harder and is shared across threads,
+      so it needs synchronisation if mutable.
+    concepts:
+      - Class-level, loaded once per class loader
+      - Static methods can't access instance members without an object
+      - Static blocks run at class loading, before main
+      - Static methods are hidden, not overridden
+      - Mutable static state is shared across threads
+    questions:
+      - q: Why is the main method static?
+        difficulty: Easy
+        answer: |
+          The JVM must call `main` before any object exists. Making it static lets the JVM invoke it on
+          the class without creating an instance (and without knowing which constructor to call).
+        follow_ups:
+          - What happens if main is not static?
+          - Can a program run without a main method?
+      - q: Can a static method access instance variables?
+        difficulty: Easy
+        answer: |
+          Not directly, because there is no `this` in a static context. It can access instance
+          variables through an object reference passed in or created inside it.
+        example: |
+          class Counter {
+              static int created = 0;     // shared
+              int value = 0;              // per object
+              Counter() { created++; }
+              static void report(Counter c) {
+                  System.out.println(created + " " + c.value);  // instance field via reference
+              }
+          }
+        lang: java
+        follow_ups:
+          - Is a static counter like this thread-safe?
+      - q: What is the difference between a static nested class and an inner class?
+        difficulty: Medium
+        answer: |
+          An **inner class** (non-static) holds an implicit reference to an instance of the outer class
+          and can access its instance members; you need an outer instance to create it. A **static nested
+          class** has no such reference, can be created without an outer instance, and doesn't risk
+          leaking the outer object. Prefer static nested classes unless you need outer instance access.
+        follow_ups:
+          - How can an inner class cause a memory leak?
+
+  - title: Composition vs Inheritance
+    difficulty: Medium
+    overview: >
+      Composition builds behaviour by holding other objects ("has-a"); inheritance builds it by
+      extending a class ("is-a"). Prefer composition unless the is-a relationship is genuine.
+    explanation: |
+      Inheritance couples the subclass to the parent's implementation: a change in the parent can
+      break children (the **fragile base class** problem), and the hierarchy is fixed at compile time.
+
+      Composition delegates to collaborators through interfaces. Collaborators can be swapped at
+      runtime, tested in isolation, and combined freely. Many design patterns (Strategy, Decorator,
+      Adapter) are composition.
+
+      Classic example: `Stack extends Vector` in Java exposes `insertElementAt`, letting callers break
+      stack semantics. A stack that **has** a list exposes only `push`/`pop`.
+    concepts:
+      - "is-a vs has-a"
+      - Fragile base class problem
+      - Composition enables runtime flexibility and easier testing
+      - Liskov Substitution as the test for valid inheritance
+      - Strategy, Decorator and Adapter use composition
+    questions:
+      - q: Why do people say "favour composition over inheritance"?
+        difficulty: Medium
+        answer: |
+          Inheritance exposes and depends on the parent's implementation, fixes behaviour at compile time
+          and creates deep hierarchies that are hard to change. Composition depends only on interfaces,
+          lets you swap behaviour at runtime and keeps classes small. Use inheritance only when the
+          subtype really is substitutable for the parent (Liskov), and composition otherwise.
+        example: |
+          // Inheritance: every new combination needs a new subclass
+          class FlyingDuck extends Duck { }
+          // Composition: behaviour is a pluggable part
+          interface FlyBehaviour { void fly(); }
+          class Duck {
+              private FlyBehaviour fly;
+              Duck(FlyBehaviour f) { fly = f; }
+              void setFly(FlyBehaviour f) { fly = f; }   // change at runtime
+              void performFly() { fly.fly(); }
+          }
+        lang: java
+        follow_ups:
+          - Give a case where inheritance is the better choice.
+          - How is composition different from aggregation?
+      - q: What is the difference between association, aggregation and composition?
+        difficulty: Medium
+        answer: |
+          - **Association**: any relationship between two classes (a Teacher teaches Students).
+          - **Aggregation**: a weak "has-a"; the part can exist without the whole (a Department has
+            Professors; professors survive if the department closes).
+          - **Composition**: a strong "has-a"; the part's lifecycle is owned by the whole (a House has
+            Rooms; rooms don't exist without the house).
+        follow_ups:
+          - How would you show each in a UML class diagram?
+
+  - title: SOLID Principles
+    difficulty: Hard
+    overview: >
+      Five design principles that keep object-oriented code easy to change, test and extend.
+    explanation: |
+      - **S**ingle Responsibility: a class should have one reason to change.
+      - **O**pen/Closed: open for extension, closed for modification. Add new behaviour by adding
+        code (a new subclass or strategy), not by editing working code.
+      - **L**iskov Substitution: subtypes must be usable anywhere the base type is expected without
+        breaking correctness.
+      - **I**nterface Segregation: many small, client-specific interfaces beat one fat interface.
+      - **D**ependency Inversion: high-level modules depend on abstractions, not on concrete low-level
+        modules; both depend on interfaces.
+    concepts:
+      - SRP is about reasons to change, not number of methods
+      - OCP is usually achieved with polymorphism or strategies
+      - LSP violations show up as instanceof checks and surprising overrides
+      - ISP prevents classes implementing methods they don't need
+      - DIP enables dependency injection and test doubles
+    questions:
+      - q: Explain the SOLID principles with an example of each.
+        difficulty: Hard
+        answer: |
+          - **SRP**: `InvoiceService` calculates totals; `InvoicePrinter` formats; `InvoiceRepository`
+            saves. Each changes for a different reason.
+          - **OCP**: a `DiscountPolicy` interface with `FestiveDiscount`, `StudentDiscount`. New discount =
+            new class; checkout code is untouched.
+          - **LSP**: `Square extends Rectangle` breaks callers that set width and height independently,
+            so it violates LSP.
+          - **ISP**: split `Worker { work(); eat(); }` into `Workable` and `Eatable` so a `Robot` doesn't
+            implement `eat()`.
+          - **DIP**: `OrderService` depends on a `PaymentGateway` interface injected via the constructor,
+            not on `new StripeClient()`.
+        follow_ups:
+          - Which principle do you find most often violated in real code?
+          - How does dependency injection relate to DIP?
+      - q: Why does Square extending Rectangle violate the Liskov Substitution Principle?
+        difficulty: Hard
+        answer: |
+          Code written for `Rectangle` assumes width and height change independently:
+          `r.setWidth(5); r.setHeight(4); assert r.area() == 20;`. A `Square` must keep sides equal, so
+          `setHeight(4)` also changes the width and the area becomes 16. Substituting a `Square` breaks
+          the caller's expectations, so it isn't a valid subtype even though "a square is a rectangle"
+          mathematically. Fix: make both implement a `Shape` interface with `area()`, or make them immutable.
+        follow_ups:
+          - How would you detect an LSP violation in code review?
+      - q: How does the Open/Closed Principle look in code?
+        difficulty: Medium
+        answer: |
+          Replace growing `if/else` or `switch` on type with polymorphism, so adding a case means adding
+          a class.
+        example: |
+          // Before: edit this method for every new type (violates OCP)
+          double fee(String type) {
+              if (type.equals("UPI")) return 0;
+              else if (type.equals("CARD")) return 2.0;
+              ...
+          }
+          // After: closed for modification, open for extension
+          interface FeeRule { double fee(double amount); }
+          class UpiFee implements FeeRule { public double fee(double a) { return 0; } }
+          class CardFee implements FeeRule { public double fee(double a) { return a * 0.02; } }
+        lang: java
+        follow_ups:
+          - Is it ever acceptable to have a switch on type?
+
+  - title: Exception Handling
+    difficulty: Medium
+    overview: >
+      Exceptions signal errors without tangling error-handling code into the normal flow.
+      Java distinguishes checked and unchecked exceptions.
+    explanation: |
+      Hierarchy: `Throwable` → `Error` (JVM problems such as `OutOfMemoryError`; don't catch) and
+      `Exception`. `RuntimeException` and its subclasses are **unchecked** (programming bugs:
+      `NullPointerException`, `IllegalArgumentException`). Other exceptions are **checked**
+      (`IOException`, `SQLException`): the compiler forces you to catch or declare them.
+
+      `try-catch-finally` handles errors; `finally` runs whether or not an exception occurred (except
+      on `System.exit` or a JVM crash). `try-with-resources` closes any `AutoCloseable` automatically.
+
+      Good practice: catch specific exceptions, don't swallow them, add context when re-throwing, and
+      use custom exceptions for domain errors.
+    concepts:
+      - Checked vs unchecked exceptions
+      - throw raises an exception; throws declares it
+      - finally runs almost always; try-with-resources closes resources
+      - Exception chaining preserves the root cause
+      - Custom exceptions for domain errors
+    questions:
+      - q: What is the difference between checked and unchecked exceptions?
+        difficulty: Easy
+        answer: |
+          Checked exceptions are verified at compile time; a method must catch them or declare them with
+          `throws`. They represent recoverable conditions outside the program's control (file missing,
+          network down). Unchecked exceptions (`RuntimeException` subclasses) aren't checked by the compiler
+          and usually indicate bugs (null dereference, bad index).
+        follow_ups:
+          - Should custom exceptions be checked or unchecked?
+          - Why do many modern frameworks prefer unchecked exceptions?
+      - q: What is the difference between final, finally and finalize?
+        difficulty: Easy
+        answer: |
+          - `final`: keyword; a final variable can't be reassigned, a final method can't be overridden,
+            a final class can't be extended.
+          - `finally`: block after try/catch that always runs, used for cleanup.
+          - `finalize()`: deprecated `Object` method the GC might call before reclaiming an object.
+            Unreliable; use try-with-resources or `Cleaner` instead.
+        follow_ups:
+          - Does finally run if there is a return statement in try?
+      - q: What does a method return if both try and finally contain a return statement?
+        difficulty: Hard
+        answer: |
+          `finally` runs after the `return` expression is evaluated but before the method actually
+          returns. A `return` inside `finally` overrides the earlier return value (and would also
+          swallow any exception), which is why returning from `finally` is a bad practice.
+          This prints `2`.
+        example: |
+          static int f() {
+              try { return 1; }
+              finally { return 2; }
+          }
+          System.out.println(f());   // 2
+        lang: java
+        follow_ups:
+          - What if finally modifies a local variable that try returned instead of returning?
+          - What does try-with-resources do with exceptions thrown by close()?

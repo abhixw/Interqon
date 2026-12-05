@@ -1,0 +1,1022 @@
+slug: sql
+name: SQL Preparation
+short_name: SQL
+position: 4
+description: >
+  Writing and explaining SQL under interview pressure: the commands, clauses and functions you need,
+  plus the classic queries (second-highest salary, duplicates, top-N per group) with real outputs.
+  Every query runs on PostgreSQL against the small employees / departments dataset shown in SQL
+  Fundamentals.
+topics:
+  - title: SQL Fundamentals
+    difficulty: Easy
+    overview: >
+      SQL is a declarative language: you describe the result you want and the database's optimizer
+      decides how to compute it.
+    explanation: |
+      SQL works on **tables** (relations) of rows and typed columns. Statements fall into sub-languages:
+      DDL (define structure), DML (change data), DQL (`SELECT`), DCL (permissions) and TCL (transactions).
+
+      **Logical order of a SELECT** (not the order you write it):
+      `FROM / JOIN → WHERE → GROUP BY → HAVING → SELECT → DISTINCT → ORDER BY → LIMIT/OFFSET`.
+      This explains why a column alias defined in `SELECT` can't be used in `WHERE` but can in `ORDER BY`.
+
+      **NULL** means "unknown": `NULL = NULL` is not true, so use `IS NULL`. Aggregates ignore NULLs
+      except `COUNT(*)`.
+
+      **Dataset used in every example** (8 employees, 4 departments):
+
+      | id | name | email | salary | dept_id | manager_id | hired_on |
+      |---|---|---|---|---|---|---|
+      | 1 | Asha | asha@co.in | 120000 | 1 | NULL | 2019-03-01 |
+      | 2 | Ravi | ravi@co.in | 95000 | 1 | 1 | 2020-07-15 |
+      | 3 | Meera | meera@co.in | 95000 | 1 | 1 | 2021-01-10 |
+      | 4 | Karan | karan@co.in | 70000 | 2 | 1 | 2020-02-20 |
+      | 5 | Divya | divya@co.in | 82000 | 2 | 4 | 2022-05-05 |
+      | 6 | Arjun | arjun@co.in | 60000 | 3 | 1 | 2023-08-01 |
+      | 7 | Neha | divya@co.in | 82000 | 2 | 4 | 2023-11-11 |
+      | 8 | Sam | sam@co.in | 55000 | NULL | 1 | 2024-01-02 |
+
+      `departments`: 1 Engineering, 2 Sales, 3 HR, 4 Legal (Legal has no employees).
+    concepts:
+      - Declarative, set-based language
+      - Logical query processing order
+      - NULL is unknown; use IS NULL
+      - Three-valued logic (TRUE, FALSE, UNKNOWN)
+      - Data types and implicit casts
+    questions:
+      - q: What is the logical order in which a SELECT query is processed?
+        difficulty: Medium
+        answer: |
+          `FROM` (and joins) → `WHERE` → `GROUP BY` → `HAVING` → `SELECT` (expressions, aliases, window
+          functions) → `DISTINCT` → `ORDER BY` → `LIMIT/OFFSET`. Consequences: you can't filter on a
+          `SELECT` alias in `WHERE`, you can't use window functions in `WHERE`, and aggregate filters go
+          in `HAVING`.
+        follow_ups:
+          - Why can ORDER BY use a column alias but WHERE can't?
+      - q: Why does WHERE manager_id = NULL return no rows?
+        difficulty: Easy
+        answer: |
+          Any comparison with NULL yields UNKNOWN, and `WHERE` keeps only rows where the condition is TRUE.
+          Use `WHERE manager_id IS NULL`. Similarly `NOT IN (subquery)` returns nothing if the subquery
+          contains a NULL; prefer `NOT EXISTS`.
+        example: |
+          SELECT name FROM employees WHERE manager_id IS NULL;   -- Asha
+        lang: sql
+        follow_ups:
+          - What does COUNT(column) do with NULLs compared with COUNT(*)?
+
+  - title: DDL, DML, DCL and TCL
+    difficulty: Easy
+    overview: >
+      SQL commands are grouped by what they act on: structure (DDL), data (DML), permissions (DCL) and
+      transactions (TCL).
+    explanation: |
+      | Group | Commands | Acts on |
+      |---|---|---|
+      | DDL | CREATE, ALTER, DROP, TRUNCATE, RENAME | Schema objects |
+      | DML | INSERT, UPDATE, DELETE, MERGE | Rows |
+      | DQL | SELECT | Reading rows |
+      | DCL | GRANT, REVOKE | Permissions |
+      | TCL | BEGIN, COMMIT, ROLLBACK, SAVEPOINT | Transactions |
+
+      In some databases (MySQL, Oracle) DDL auto-commits; PostgreSQL supports transactional DDL, so a
+      `CREATE TABLE` can be rolled back.
+    concepts:
+      - DDL defines structure
+      - DML changes data
+      - DCL manages privileges
+      - TCL groups statements into transactions
+      - DELETE vs TRUNCATE vs DROP
+    questions:
+      - q: What is the difference between DELETE, TRUNCATE and DROP?
+        difficulty: Easy
+        answer: |
+          | | DELETE | TRUNCATE | DROP |
+          |---|---|---|---|
+          | Type | DML | DDL | DDL |
+          | Removes | Selected rows (WHERE) | All rows | The whole table |
+          | Triggers fire | Yes | No (row triggers) | No |
+          | Speed | Row by row, logged | Fast, deallocates pages | Fast |
+          | Rollback | Yes | Yes in PostgreSQL; auto-commit in MySQL/Oracle | Same as TRUNCATE |
+          | Identity reset | No | Optional (`RESTART IDENTITY`) | Gone |
+        follow_ups:
+          - Why might TRUNCATE fail when DELETE succeeds?
+      - q: Give an example of each command group.
+        difficulty: Easy
+        answer: |
+          One statement from each group on a `projects` table.
+        example: |
+          -- DDL
+          CREATE TABLE projects (id SERIAL PRIMARY KEY, name TEXT NOT NULL, budget INT);
+          ALTER TABLE projects ADD COLUMN owner_id INT REFERENCES employees(id);
+          -- DML
+          INSERT INTO projects (name, budget, owner_id) VALUES ('Payments', 500000, 1);
+          UPDATE projects SET budget = budget * 1.1 WHERE name = 'Payments';
+          -- DCL
+          GRANT SELECT ON projects TO analyst;
+          REVOKE SELECT ON projects FROM analyst;
+          -- TCL
+          BEGIN;
+          DELETE FROM projects WHERE budget < 1000;
+          ROLLBACK;
+        lang: sql
+        follow_ups:
+          - What is the difference between ALTER and UPDATE?
+
+  - title: SELECT Queries
+    difficulty: Easy
+    overview: >
+      SELECT retrieves columns and computed expressions, with DISTINCT, aliases, CASE and LIMIT to
+      shape the result.
+    explanation: |
+      - Select only the columns you need (`SELECT *` reads more data and breaks when columns change).
+      - `AS` aliases columns and tables.
+      - `DISTINCT` removes duplicate rows of the selected columns.
+      - `CASE WHEN ... THEN ... ELSE ... END` adds conditional logic.
+      - `LIMIT n OFFSET m` (PostgreSQL/MySQL) or `FETCH FIRST n ROWS ONLY` (standard) for paging.
+      - `COALESCE(a, b)` returns the first non-NULL value.
+    concepts:
+      - Projection and aliases
+      - DISTINCT
+      - CASE expressions
+      - LIMIT / OFFSET pagination
+      - COALESCE and NULLIF
+    queries:
+      - title: Label employees by salary band
+        difficulty: Easy
+        task: Show each employee's name and a band - High (≥ 90000), Mid (≥ 70000) or Entry.
+        query: |
+          SELECT name,
+                 salary,
+                 CASE
+                   WHEN salary >= 90000 THEN 'High'
+                   WHEN salary >= 70000 THEN 'Mid'
+                   ELSE 'Entry'
+                 END AS band
+          FROM employees
+          ORDER BY salary DESC, name
+          LIMIT 4;
+        explanation: |
+          `CASE` evaluates conditions top to bottom and returns the first match, so order the bands from
+          highest to lowest.
+        output: |2
+           name  | salary | band
+          -------+--------+------
+           Asha  | 120000 | High
+           Meera |  95000 | High
+           Ravi  |  95000 | High
+           Divya |  82000 | Mid
+        follow_ups:
+          - Count employees per band in one query.
+          - Why is OFFSET-based pagination slow for deep pages, and what is keyset pagination?
+
+  - title: WHERE and HAVING
+    difficulty: Easy
+    overview: >
+      WHERE filters rows before grouping; HAVING filters groups after aggregation.
+    explanation: |
+      `WHERE` runs before `GROUP BY` and can't use aggregates. `HAVING` runs after grouping and filters
+      on aggregates. Put every condition that doesn't need an aggregate in `WHERE`: it reduces the rows
+      that have to be grouped.
+
+      Useful predicates: `BETWEEN`, `IN`, `LIKE` / `ILIKE` with `%` and `_`, `IS NULL`, `EXISTS`.
+    concepts:
+      - WHERE filters rows, HAVING filters groups
+      - Aggregates are allowed only in HAVING (and SELECT/ORDER BY)
+      - Filter early for performance
+      - LIKE patterns and leading wildcards
+    questions:
+      - q: What is the difference between WHERE and HAVING?
+        difficulty: Easy
+        answer: |
+          `WHERE` filters individual rows before grouping and can't reference aggregates. `HAVING` filters
+          groups after `GROUP BY` and usually references aggregates. A query can use both.
+        follow_ups:
+          - Can you use HAVING without GROUP BY?
+    queries:
+      - title: Find duplicate records
+        difficulty: Easy
+        task: Find email addresses that appear more than once in employees.
+        query: |
+          SELECT email, COUNT(*) AS cnt
+          FROM employees
+          GROUP BY email
+          HAVING COUNT(*) > 1;
+        explanation: |
+          Group by the column that should be unique and keep groups with more than one row. To see the
+          full duplicate rows, join this result back to `employees` or use `COUNT(*) OVER (PARTITION BY email)`.
+        output: |2
+              email    | cnt
+          -------------+-----
+           divya@co.in |   2
+        follow_ups:
+          - Delete the duplicates but keep the row with the lowest id.
+          - How would you prevent duplicates in the first place?
+      - title: Delete duplicates, keeping the lowest id
+        difficulty: Medium
+        task: Remove duplicate emails, keeping the earliest row for each email.
+        query: |
+          DELETE FROM employees e
+          WHERE id > (SELECT MIN(id) FROM employees x WHERE x.email = e.email);
+        explanation: |
+          For each row, the correlated subquery finds the smallest id with the same email; any row with a
+          larger id is a duplicate. Run it as a `SELECT` first to preview what will be deleted (here: id 7,
+          Neha, whose email duplicates Divya's), and add a `UNIQUE` constraint afterwards.
+        output: |2
+          DELETE 1   -- removes id 7
+        follow_ups:
+          - Rewrite this with ROW_NUMBER() in a CTE.
+      - title: Departments where more than two people earn over 60000
+        difficulty: Easy
+        task: For each department, count employees earning more than 60000 and keep departments with at least 2.
+        query: |
+          SELECT dept_id, COUNT(*) AS cnt
+          FROM employees
+          WHERE salary > 60000
+          GROUP BY dept_id
+          HAVING COUNT(*) >= 2
+          ORDER BY dept_id;
+        explanation: |
+          `WHERE` removes low earners before grouping; `HAVING` then removes small groups.
+        output: |2
+           dept_id | cnt
+          ---------+-----
+                 1 |   3
+                 2 |   3
+
+  - title: GROUP BY and ORDER BY
+    difficulty: Easy
+    overview: >
+      GROUP BY collapses rows sharing values into one row per group; ORDER BY sorts the final result.
+    explanation: |
+      Every column in `SELECT` must either be in `GROUP BY` or inside an aggregate (PostgreSQL allows
+      other columns of a table whose primary key is grouped).
+
+      `ORDER BY` can sort by several columns, ascending or descending, by alias or position, with
+      `NULLS FIRST / LAST`. Without `ORDER BY`, row order is **not guaranteed**, even if it looks stable.
+    concepts:
+      - One output row per group
+      - Non-aggregated columns must be grouped
+      - Multi-column sort and NULLS FIRST/LAST
+      - No ORDER BY means no guaranteed order
+      - ROLLUP / GROUPING SETS for subtotals
+    queries:
+      - title: Headcount per department, including empty departments
+        difficulty: Easy
+        task: List every department with its number of employees, largest first.
+        query: |
+          SELECT d.name, COUNT(e.id) AS headcount
+          FROM departments d
+          LEFT JOIN employees e ON e.dept_id = d.id
+          GROUP BY d.name
+          ORDER BY headcount DESC, d.name;
+        explanation: |
+          The `LEFT JOIN` keeps Legal, which has no employees. `COUNT(e.id)` counts only matched rows, so
+          Legal gets 0; `COUNT(*)` would wrongly give 1.
+        output: |2
+              name     | headcount
+          -------------+-----------
+           Engineering |         3
+           Sales       |         3
+           HR          |         1
+           Legal       |         0
+        follow_ups:
+          - Why does COUNT(*) return 1 for Legal here?
+      - title: Sort by department, then highest salary
+        difficulty: Easy
+        task: Order employees by department (unassigned last), then salary descending, then name.
+        query: |
+          SELECT name, dept_id, salary
+          FROM employees
+          ORDER BY dept_id NULLS LAST, salary DESC, name
+          LIMIT 5;
+        explanation: |
+          Later sort keys break ties in earlier ones. `NULLS LAST` puts Sam (no department) at the end.
+        output: |2
+           name  | dept_id | salary
+          -------+---------+--------
+           Asha  |       1 | 120000
+           Meera |       1 |  95000
+           Ravi  |       1 |  95000
+           Divya |       2 |  82000
+           Neha  |       2 |  82000
+
+  - title: Aggregate Functions
+    difficulty: Easy
+    overview: >
+      Aggregates compute one value from many rows - COUNT, SUM, AVG, MIN, MAX - and ignore NULLs
+      (except COUNT(*)).
+    explanation: |
+      - `COUNT(*)` counts rows; `COUNT(col)` counts non-NULL values; `COUNT(DISTINCT col)` counts unique
+        non-NULL values.
+      - `AVG` over integers may return a numeric with many decimals; round for display.
+      - `SUM` of no rows is NULL, not 0; wrap with `COALESCE(SUM(x), 0)`.
+      - `STRING_AGG(name, ', ')` (PostgreSQL) / `GROUP_CONCAT` (MySQL) concatenate values.
+    concepts:
+      - COUNT(*) vs COUNT(col) vs COUNT(DISTINCT col)
+      - Aggregates ignore NULLs
+      - SUM of an empty set is NULL
+      - FILTER clause for conditional aggregates
+    queries:
+      - title: Company-wide salary summary
+        difficulty: Easy
+        task: Return total employees, employees with a department, number of departments used, payroll, min and max salary.
+        query: |
+          SELECT COUNT(*)                AS total,
+                 COUNT(dept_id)          AS with_dept,
+                 COUNT(DISTINCT dept_id) AS depts,
+                 SUM(salary)             AS payroll,
+                 MIN(salary)             AS min_sal,
+                 MAX(salary)             AS max_sal
+          FROM employees;
+        explanation: |
+          `COUNT(dept_id)` skips Sam's NULL department, so it's 7 while `COUNT(*)` is 8.
+        output: |2
+           total | with_dept | depts | payroll | min_sal | max_sal
+          -------+-----------+-------+---------+---------+---------
+               8 |         7 |     3 |  659000 |   55000 |  120000
+        follow_ups:
+          - Count employees earning over 80000 per department in one pass using FILTER or CASE.
+      - title: Departments with average salary above 75000
+        difficulty: Easy
+        task: Show departments whose average salary exceeds 75000.
+        query: |
+          SELECT d.name, ROUND(AVG(e.salary)) AS avg_salary
+          FROM employees e
+          JOIN departments d ON d.id = e.dept_id
+          GROUP BY d.name
+          HAVING AVG(e.salary) > 75000
+          ORDER BY avg_salary DESC;
+        explanation: |
+          The aggregate condition must go in `HAVING`. Engineering averages (120000 + 95000 + 95000) / 3.
+        output: |2
+              name     | avg_salary
+          -------------+------------
+           Engineering |     103333
+           Sales       |      78000
+
+  - title: Joins
+    difficulty: Easy
+    overview: >
+      Joins combine tables on related columns. Know inner, left, right, full, cross and self joins, and
+      how NULLs appear for unmatched rows.
+    explanation: |
+      - `INNER JOIN` keeps matching pairs only.
+      - `LEFT JOIN` keeps every left row; unmatched right columns are NULL.
+      - `FULL OUTER JOIN` keeps unmatched rows from both sides.
+      - A **self join** joins a table to itself with two aliases (employee and manager).
+      - **Anti-join**: rows with no match, via `LEFT JOIN ... WHERE right.id IS NULL` or `NOT EXISTS`.
+    concepts:
+      - Inner, left, right, full outer, cross joins
+      - Self joins with aliases
+      - Anti-join patterns
+      - Join conditions in ON vs filters in WHERE
+    queries:
+      - title: Employees with their manager's name
+        difficulty: Easy
+        task: List each employee with their manager's name (blank for the CEO).
+        query: |
+          SELECT e.name AS employee, m.name AS manager
+          FROM employees e
+          LEFT JOIN employees m ON m.id = e.manager_id
+          ORDER BY e.id;
+        explanation: |
+          A self join: `e` is the employee row, `m` the manager row. `LEFT JOIN` keeps Asha, who has no
+          manager; an inner join would drop her.
+        output: |2
+           employee | manager
+          ----------+---------
+           Asha     |
+           Ravi     | Asha
+           Meera    | Asha
+           Karan    | Asha
+           Divya    | Karan
+           Arjun    | Asha
+           Neha     | Karan
+           Sam      | Asha
+      - title: Find employees without managers
+        difficulty: Easy
+        task: Return employees who don't report to anyone.
+        query: |
+          SELECT name
+          FROM employees
+          WHERE manager_id IS NULL;
+        explanation: |
+          Use `IS NULL`, never `= NULL`. If "without a manager" means the manager id points to a deleted
+          employee, use an anti-join: `LEFT JOIN employees m ON m.id = e.manager_id WHERE m.id IS NULL`.
+        output: |2
+           name
+          ------
+           Asha
+      - title: Employees who earn more than their manager
+        difficulty: Medium
+        task: Return employees whose salary is higher than their manager's.
+        query: |
+          SELECT e.name, e.salary, m.name AS manager, m.salary AS manager_salary
+          FROM employees e
+          JOIN employees m ON m.id = e.manager_id
+          WHERE e.salary > m.salary;
+        explanation: |
+          Self join on `manager_id`, then compare the two salary columns in the same row.
+        output: |2
+           name  | salary | manager | manager_salary
+          -------+--------+---------+----------------
+           Divya |  82000 | Karan   |          70000
+           Neha  |  82000 | Karan   |          70000
+      - title: Departments with no employees
+        difficulty: Easy
+        task: Find departments that have no employees.
+        query: |
+          SELECT d.name
+          FROM departments d
+          WHERE NOT EXISTS (SELECT 1 FROM employees e WHERE e.dept_id = d.id);
+        explanation: |
+          `NOT EXISTS` is an anti-join that is safe with NULLs (unlike `NOT IN`).
+        output: |2
+           name
+          -------
+           Legal
+
+  - title: Subqueries
+    difficulty: Medium
+    overview: >
+      A query nested inside another. Scalar subqueries return one value, row subqueries a set, and
+      correlated subqueries run once per outer row.
+    explanation: |
+      - **Scalar**: `(SELECT MAX(salary) FROM employees)` used like a value.
+      - **IN / EXISTS**: test membership or existence.
+      - **Derived table**: a subquery in `FROM` (needs an alias).
+      - **Correlated**: references the outer query (`WHERE x.dept_id = e.dept_id`); conceptually re-run
+        per row, though optimizers often rewrite it as a join.
+
+      `EXISTS` stops at the first match and handles NULLs correctly; `NOT IN` with a NULL in the list
+      returns nothing.
+    concepts:
+      - Scalar, multi-row and correlated subqueries
+      - IN vs EXISTS
+      - NOT IN pitfall with NULLs
+      - Derived tables need aliases
+      - Many subqueries can be rewritten as joins or CTEs
+    queries:
+      - title: Find the second-highest salary
+        difficulty: Easy
+        task: Return the second-highest distinct salary.
+        query: |
+          SELECT MAX(salary) AS second_highest
+          FROM employees
+          WHERE salary < (SELECT MAX(salary) FROM employees);
+        explanation: |
+          Exclude the top salary and take the max of what's left. It handles ties (Ravi and Meera both earn
+          95000) and returns NULL if there is no second salary. For a general Nth, use `DENSE_RANK`
+          (see Ranking Functions).
+        output: |2
+           second_highest
+          ----------------
+                    95000
+        follow_ups:
+          - Write it with LIMIT/OFFSET. What happens with duplicate salaries if you forget DISTINCT?
+          - Generalise to the Nth highest salary.
+      - title: Employees earning more than the average salary
+        difficulty: Easy
+        task: Return employees whose salary is above the company average.
+        query: |
+          SELECT name, salary
+          FROM employees
+          WHERE salary > (SELECT AVG(salary) FROM employees)
+          ORDER BY salary DESC, name;
+        explanation: |
+          The scalar subquery computes the average (82375) once. Divya and Neha at 82000 are just below it.
+          You can't write `WHERE salary > AVG(salary)` because aggregates aren't allowed in `WHERE`.
+        output: |2
+           name  | salary
+          -------+--------
+           Asha  | 120000
+           Meera |  95000
+           Ravi  |  95000
+        follow_ups:
+          - Compare each employee with their own department's average instead.
+      - title: Employees earning more than their department's average
+        difficulty: Medium
+        task: Return employees paid above the average of their own department.
+        query: |
+          SELECT e.name, e.salary, e.dept_id
+          FROM employees e
+          WHERE e.salary > (
+            SELECT AVG(salary) FROM employees x WHERE x.dept_id = e.dept_id
+          )
+          ORDER BY e.dept_id, e.salary DESC;
+        explanation: |
+          A correlated subquery: the inner query depends on the outer row's `dept_id`. Engineering's average
+          is 103333 and Sales' is 78000.
+        output: |2
+           name  | salary | dept_id
+          -------+--------+---------
+           Asha  | 120000 |       1
+           Divya |  82000 |       2
+           Neha  |  82000 |       2
+
+  - title: CTEs
+    difficulty: Medium
+    overview: >
+      Common Table Expressions (WITH ...) name a subquery so complex queries read top to bottom, and
+      recursive CTEs walk hierarchies.
+    explanation: |
+      `WITH name AS (SELECT ...)` defines a temporary named result for one statement. Several CTEs can
+      be chained, each using earlier ones. Benefits: readability, reuse within the query, and step-by-step
+      debugging.
+
+      **Recursive CTEs** have an anchor member and a recursive member joined with `UNION ALL`; they are
+      used for org charts, category trees and graph walks.
+
+      In PostgreSQL 12+ CTEs are inlined when referenced once; `MATERIALIZED` forces computing once.
+    concepts:
+      - WITH for readability
+      - Chained CTEs
+      - Recursive CTEs with anchor and recursive parts
+      - CTE vs subquery vs temporary table
+    queries:
+      - title: Employees above their department average (with a CTE)
+        difficulty: Medium
+        task: Rewrite the department-average comparison with a CTE and show the average.
+        query: |
+          WITH dept_avg AS (
+            SELECT dept_id, AVG(salary) AS avg_sal
+            FROM employees
+            GROUP BY dept_id
+          )
+          SELECT e.name, e.salary, ROUND(a.avg_sal) AS dept_avg
+          FROM employees e
+          JOIN dept_avg a ON a.dept_id = e.dept_id
+          WHERE e.salary > a.avg_sal
+          ORDER BY e.salary DESC;
+        explanation: |
+          Averages are computed once per department instead of per row, and the query reads like steps.
+        output: |2
+           name  | salary | dept_avg
+          -------+--------+----------
+           Asha  | 120000 |   103333
+           Divya |  82000 |    78000
+           Neha  |  82000 |    78000
+      - title: Org chart levels with a recursive CTE
+        difficulty: Hard
+        task: Show every employee with their level in the reporting hierarchy (CEO = 1).
+        query: |
+          WITH RECURSIVE chain AS (
+            SELECT id, name, manager_id, 1 AS level
+            FROM employees
+            WHERE manager_id IS NULL                 -- anchor: the CEO
+            UNION ALL
+            SELECT e.id, e.name, e.manager_id, c.level + 1
+            FROM employees e
+            JOIN chain c ON e.manager_id = c.id      -- recursive step
+          )
+          SELECT name, level FROM chain ORDER BY level, name;
+        explanation: |
+          The anchor selects the root; each recursive step adds direct reports of rows found so far, until
+          no new rows appear. Guard against cycles in real data (track a path array or a depth limit).
+        output: |2
+           name  | level
+          -------+-------
+           Asha  |     1
+           Arjun |     2
+           Karan |     2
+           Meera |     2
+           Ravi  |     2
+           Sam   |     2
+           Divya |     3
+           Neha  |     3
+        follow_ups:
+          - How would you detect and stop a cycle in the hierarchy?
+
+  - title: Window Functions
+    difficulty: Hard
+    overview: >
+      Window functions compute values across related rows (a "window") without collapsing them into one
+      row the way GROUP BY does.
+    explanation: |
+      Syntax: `FUNC() OVER (PARTITION BY ... ORDER BY ... ROWS BETWEEN ...)`.
+      - `PARTITION BY` splits rows into groups (like GROUP BY, but rows are kept).
+      - `ORDER BY` inside OVER defines order for ranking and running totals.
+      - Frame clauses (`ROWS BETWEEN 2 PRECEDING AND CURRENT ROW`) define moving windows.
+
+      Functions: aggregates (`SUM`, `AVG`, `COUNT` OVER), ranking (`ROW_NUMBER`, `RANK`, `DENSE_RANK`,
+      `NTILE`), offset (`LAG`, `LEAD`, `FIRST_VALUE`, `LAST_VALUE`).
+
+      Window functions run after `WHERE`/`GROUP BY`, so to filter on them wrap the query in a subquery or CTE.
+    concepts:
+      - OVER, PARTITION BY, ORDER BY
+      - Rows are kept, unlike GROUP BY
+      - Running totals and moving averages
+      - LAG / LEAD for previous and next rows
+      - Filter window results in an outer query
+    queries:
+      - title: Running payroll by hire date
+        difficulty: Medium
+        task: Show the cumulative payroll as each employee is hired.
+        query: |
+          SELECT name, hired_on, salary,
+                 SUM(salary) OVER (ORDER BY hired_on) AS running_payroll
+          FROM employees
+          ORDER BY hired_on;
+        explanation: |
+          With `ORDER BY` inside `OVER`, the default frame runs from the first row to the current row, so
+          `SUM` becomes a running total.
+        output: |2
+           name  |  hired_on  | salary | running_payroll
+          -------+------------+--------+-----------------
+           Asha  | 2019-03-01 | 120000 |          120000
+           Karan | 2020-02-20 |  70000 |          190000
+           Ravi  | 2020-07-15 |  95000 |          285000
+           Meera | 2021-01-10 |  95000 |          380000
+           Divya | 2022-05-05 |  82000 |          462000
+           Arjun | 2023-08-01 |  60000 |          522000
+           Neha  | 2023-11-11 |  82000 |          604000
+           Sam   | 2024-01-02 |  55000 |          659000
+      - title: Salary compared with the department
+        difficulty: Medium
+        task: Show each employee's department average and how far they are below the department's top salary.
+        query: |
+          SELECT name, dept_id, salary,
+                 ROUND(AVG(salary) OVER (PARTITION BY dept_id)) AS dept_avg,
+                 salary - MAX(salary) OVER (PARTITION BY dept_id) AS gap_to_top
+          FROM employees
+          WHERE dept_id IS NOT NULL
+          ORDER BY dept_id, salary DESC, name;
+        explanation: |
+          `PARTITION BY dept_id` computes the average and max per department while keeping every row,
+          which GROUP BY can't do.
+        output: |2
+           name  | dept_id | salary | dept_avg | gap_to_top
+          -------+---------+--------+----------+------------
+           Asha  |       1 | 120000 |   103333 |          0
+           Meera |       1 |  95000 |   103333 |     -25000
+           Ravi  |       1 |  95000 |   103333 |     -25000
+           Divya |       2 |  82000 |    78000 |          0
+           Neha  |       2 |  82000 |    78000 |          0
+           Karan |       2 |  70000 |    78000 |     -12000
+           Arjun |       3 |  60000 |    60000 |          0
+      - title: Days between consecutive hires
+        difficulty: Medium
+        task: For each hire, show how many days passed since the previous hire.
+        query: |
+          SELECT name, hired_on,
+                 hired_on - LAG(hired_on) OVER (ORDER BY hired_on) AS days_since_prev_hire
+          FROM employees
+          ORDER BY hired_on
+          LIMIT 4;
+        explanation: |
+          `LAG` reads a value from the previous row in the window order; the first row has no previous row,
+          so it's NULL.
+        output: |2
+           name  |  hired_on  | days_since_prev_hire
+          -------+------------+----------------------
+           Asha  | 2019-03-01 |
+           Karan | 2020-02-20 |                  356
+           Ravi  | 2020-07-15 |                  146
+           Meera | 2021-01-10 |                  179
+        follow_ups:
+          - Compute a 3-hire moving average salary with a ROWS frame.
+
+  - title: Ranking Functions
+    difficulty: Medium
+    overview: >
+      ROW_NUMBER, RANK and DENSE_RANK number rows in order and differ only in how they treat ties - the
+      key to Nth-highest and top-N-per-group questions.
+    explanation: |
+      - `ROW_NUMBER()`: 1, 2, 3, 4 - unique, ties broken arbitrarily (add a tie-breaker column).
+      - `RANK()`: 1, 2, 2, 4 - ties share a rank, then a gap.
+      - `DENSE_RANK()`: 1, 2, 2, 3 - ties share a rank, no gap.
+
+      Use `DENSE_RANK` for "Nth highest distinct salary", `ROW_NUMBER` for "exactly N rows per group" or
+      de-duplication, and `RANK` for competition-style rankings.
+    concepts:
+      - ROW_NUMBER vs RANK vs DENSE_RANK
+      - PARTITION BY for per-group rankings
+      - Deterministic tie-breakers
+      - Filter rankings in an outer query
+    queries:
+      - title: ROW_NUMBER vs RANK vs DENSE_RANK
+        difficulty: Easy
+        task: Rank all employees by salary with all three functions.
+        query: |
+          SELECT name, salary,
+                 ROW_NUMBER() OVER (ORDER BY salary DESC, name) AS row_num,
+                 RANK()       OVER (ORDER BY salary DESC)       AS rnk,
+                 DENSE_RANK() OVER (ORDER BY salary DESC)       AS dense_rnk
+          FROM employees
+          ORDER BY salary DESC, name;
+        explanation: |
+          Ravi and Meera tie at 95000: `RANK` gives both 2 and skips to 4; `DENSE_RANK` gives both 2 and
+          continues with 3. `name` is a tie-breaker so `ROW_NUMBER` is deterministic.
+        output: |2
+           name  | salary | row_num | rnk | dense_rnk
+          -------+--------+---------+-----+-----------
+           Asha  | 120000 |       1 |   1 |         1
+           Meera |  95000 |       2 |   2 |         2
+           Ravi  |  95000 |       3 |   2 |         2
+           Divya |  82000 |       4 |   4 |         3
+           Neha  |  82000 |       5 |   4 |         3
+           Karan |  70000 |       6 |   6 |         4
+           Arjun |  60000 |       7 |   7 |         5
+           Sam   |  55000 |       8 |   8 |         6
+      - title: Find the Nth highest salary
+        difficulty: Medium
+        task: Return the 3rd highest distinct salary (N = 3).
+        query: |
+          SELECT DISTINCT salary
+          FROM (
+            SELECT salary, DENSE_RANK() OVER (ORDER BY salary DESC) AS rnk
+            FROM employees
+          ) t
+          WHERE rnk = 3;
+        explanation: |
+          `DENSE_RANK` treats tied salaries as one position, so the 3rd distinct salary is 82000. With `RANK`
+          there is no rank 3 (it jumps from 2 to 4). Alternative:
+          `SELECT DISTINCT salary FROM employees ORDER BY salary DESC OFFSET 2 LIMIT 1;`
+        output: |2
+           salary
+          --------
+            82000
+        follow_ups:
+          - Return NULL instead of no rows when N is larger than the number of salaries.
+          - Wrap it in a function that takes N as a parameter.
+      - title: Find the highest salary in each department
+        difficulty: Medium
+        task: Return the top earner(s) of every department, including ties.
+        query: |
+          SELECT d.name AS department, e.name, e.salary
+          FROM (
+            SELECT e.*, RANK() OVER (PARTITION BY dept_id ORDER BY salary DESC) AS rnk
+            FROM employees e
+          ) e
+          JOIN departments d ON d.id = e.dept_id
+          WHERE e.rnk = 1
+          ORDER BY d.name;
+        explanation: |
+          `PARTITION BY dept_id` restarts the ranking for each department. `RANK` keeps both Divya and Neha,
+          who tie in Sales. A `GROUP BY dept_id` with `MAX(salary)` gives the amount but not the person.
+        output: |2
+           department  | name  | salary
+          -------------+-------+--------
+           Engineering | Asha  | 120000
+           HR          | Arjun |  60000
+           Sales       | Divya |  82000
+           Sales       | Neha  |  82000
+        follow_ups:
+          - Return exactly one person per department even when salaries tie.
+          - Solve it without window functions.
+      - title: Top 2 salaries per department
+        difficulty: Medium
+        task: Return employees with the top two distinct salaries in each department.
+        query: |
+          SELECT department, name, salary
+          FROM (
+            SELECT d.name AS department, e.name, e.salary,
+                   DENSE_RANK() OVER (PARTITION BY e.dept_id ORDER BY e.salary DESC) AS rnk
+            FROM employees e
+            JOIN departments d ON d.id = e.dept_id
+          ) t
+          WHERE rnk <= 2
+          ORDER BY department, salary DESC, name;
+        explanation: |
+          `DENSE_RANK <= 2` keeps the top two distinct salary levels per department, so tied employees all
+          appear.
+        output: |2
+           department  | name  | salary
+          -------------+-------+--------
+           Engineering | Asha  | 120000
+           Engineering | Meera |  95000
+           Engineering | Ravi  |  95000
+           HR          | Arjun |  60000
+           Sales       | Divya |  82000
+           Sales       | Neha  |  82000
+           Sales       | Karan |  70000
+
+  - title: Indexing
+    difficulty: Medium
+    overview: >
+      Indexes speed up reads on the columns you filter, join and sort by, at the cost of storage and
+      slower writes. Use EXPLAIN to check whether they're used.
+    explanation: |
+      ```sql
+      CREATE INDEX idx_emp_dept ON employees (dept_id);
+      CREATE UNIQUE INDEX idx_emp_email ON employees (email);
+      CREATE INDEX idx_emp_dept_salary ON employees (dept_id, salary DESC);
+      CREATE INDEX idx_emp_email_lower ON employees (LOWER(email));       -- expression index
+      CREATE INDEX idx_active ON employees (dept_id) WHERE manager_id IS NOT NULL;  -- partial index
+      ```
+
+      Index foreign keys (joins and cascading deletes need them). Composite index column order matters:
+      put equality-filtered columns first, then range or sort columns. `EXPLAIN ANALYZE` shows the plan
+      (Seq Scan, Index Scan, Index Only Scan, Bitmap Heap Scan) with real timings.
+    concepts:
+      - Single, composite, unique, partial and expression indexes
+      - Leftmost-prefix rule
+      - EXPLAIN / EXPLAIN ANALYZE
+      - Index foreign key columns
+      - Write cost of every index
+    questions:
+      - q: How would you speed up a slow query?
+        difficulty: Medium
+        answer: |
+          1. Measure: `EXPLAIN ANALYZE` to find sequential scans, bad row estimates, sorts spilling to disk.
+          2. Add or fix indexes for `WHERE`, `JOIN` and `ORDER BY` columns (composite in the right order;
+             covering indexes for hot queries).
+          3. Make predicates index-friendly (no functions on the column, no leading `%`).
+          4. Select only needed columns; paginate with keyset pagination.
+          5. Update statistics (`ANALYZE`), and consider caching or denormalization for heavy reads.
+        follow_ups:
+          - What does "Index Only Scan" mean in PostgreSQL?
+      - q: For WHERE dept_id = 2 ORDER BY salary DESC, what index would you create?
+        difficulty: Hard
+        answer: |
+          A composite index `(dept_id, salary DESC)`. The equality column comes first so the index jumps to
+          department 2, and within it entries are already sorted by salary, so no separate sort step is
+          needed (and `LIMIT` can stop early). An index on `(salary, dept_id)` would not help the filter
+          as well.
+        example: |
+          CREATE INDEX idx_emp_dept_salary ON employees (dept_id, salary DESC);
+          EXPLAIN SELECT name, salary FROM employees
+          WHERE dept_id = 2 ORDER BY salary DESC LIMIT 10;
+        lang: sql
+        follow_ups:
+          - Would this index help a query filtering only on salary?
+
+  - title: Views
+    difficulty: Easy
+    overview: >
+      A view is a saved query that behaves like a table. Materialized views store the result for fast
+      reads and must be refreshed.
+    explanation: |
+      **Views** simplify complex queries, hide columns (security), and give a stable interface while
+      underlying tables change. They store no data; the query runs each time. Simple single-table views
+      are often updatable.
+
+      **Materialized views** store the result physically. Reads are fast but data goes stale until
+      `REFRESH MATERIALIZED VIEW` (with `CONCURRENTLY` to avoid blocking reads, which needs a unique index).
+    concepts:
+      - View = stored query, no data
+      - Security and simplification
+      - Updatable views
+      - Materialized views and refresh
+    queries:
+      - title: Create a view of engineering staff
+        difficulty: Easy
+        task: Create a view exposing only Engineering employees' id, name and salary, then query it.
+        query: |
+          CREATE OR REPLACE VIEW engineering_staff AS
+          SELECT e.id, e.name, e.salary
+          FROM employees e
+          JOIN departments d ON d.id = e.dept_id
+          WHERE d.name = 'Engineering';
+
+          SELECT * FROM engineering_staff ORDER BY salary DESC, name;
+        explanation: |
+          Applications (or a restricted role granted `SELECT` on the view only) see a simple table without
+          emails, managers or other departments.
+        output: |2
+           id | name  | salary
+          ----+-------+--------
+            1 | Asha  | 120000
+            3 | Meera |  95000
+            2 | Ravi  |  95000
+    questions:
+      - q: What is the difference between a view and a materialized view?
+        difficulty: Medium
+        answer: |
+          A view stores only the query and runs it on every access, so it is always current but as slow as
+          the query. A materialized view stores the result; reads are fast, but it is stale until refreshed.
+          Use materialized views for expensive aggregations (dashboards) where slight staleness is acceptable.
+        follow_ups:
+          - How would you refresh a materialized view without blocking readers?
+
+  - title: Stored Procedures
+    difficulty: Medium
+    overview: >
+      Stored procedures and functions are named programs stored in the database and executed there,
+      close to the data.
+    explanation: |
+      In PostgreSQL, **functions** (`CREATE FUNCTION`) return a value and can be used in queries;
+      **procedures** (`CREATE PROCEDURE`, called with `CALL`) don't return a value and can manage
+      transactions (COMMIT inside). MySQL and SQL Server use `CREATE PROCEDURE` for both styles.
+
+      Pros: fewer round trips, logic shared by all clients, permissions granted on the procedure instead
+      of the tables. Cons: harder to version, test and debug; business logic split between app and
+      database; vendor lock-in.
+    concepts:
+      - Function vs procedure
+      - Parameters and return values
+      - PL/pgSQL control flow and RAISE
+      - Security definer vs invoker
+      - Trade-offs vs application code
+    queries:
+      - title: Procedure to give a department a raise
+        difficulty: Medium
+        task: Write a procedure that raises salaries in one department by a percentage, rejecting values outside 0-50%.
+        query: |
+          CREATE OR REPLACE PROCEDURE give_raise(p_dept_id INT, p_percent NUMERIC)
+          LANGUAGE plpgsql AS $$
+          BEGIN
+            IF p_percent <= 0 OR p_percent > 50 THEN
+              RAISE EXCEPTION 'raise must be between 0 and 50 percent, got %', p_percent;
+            END IF;
+            UPDATE employees
+            SET salary = ROUND(salary * (1 + p_percent / 100))
+            WHERE dept_id = p_dept_id;
+          END;
+          $$;
+
+          CALL give_raise(3, 10);   -- Arjun: 60000 → 66000
+          CALL give_raise(3, 80);   -- error
+        explanation: |
+          The validation lives next to the data, so every client gets the same rule. `RAISE EXCEPTION`
+          aborts the call and the caller's transaction.
+        output: |2
+          CALL
+          ERROR:  raise must be between 0 and 50 percent, got 80
+      - title: Function returning a department's payroll
+        difficulty: Easy
+        task: Write a function returning the total salary of a department, usable inside SELECT.
+        query: |
+          CREATE OR REPLACE FUNCTION dept_payroll(p_dept_id INT) RETURNS BIGINT
+          LANGUAGE sql STABLE AS $$
+            SELECT COALESCE(SUM(salary), 0) FROM employees WHERE dept_id = p_dept_id
+          $$;
+
+          SELECT dept_payroll(3);
+        explanation: |
+          `COALESCE` turns the NULL sum of an empty department into 0. `STABLE` tells the planner the
+          function doesn't modify data.
+        output: |2
+           dept_payroll
+          --------------
+                  60000
+    questions:
+      - q: Should business logic live in stored procedures or in application code?
+        difficulty: Hard
+        answer: |
+          It depends. Keep most business logic in the application: it is easier to test, version, review
+          and scale horizontally. Use the database for data-integrity rules (constraints), set-based bulk
+          operations that would need many round trips, and logic that must apply to every client. Avoid
+          splitting one rule across both places.
+        follow_ups:
+          - How would you version-control and deploy stored procedures?
+
+  - title: Triggers
+    difficulty: Medium
+    overview: >
+      A trigger runs a function automatically when rows are inserted, updated or deleted - useful for
+      audit logs and derived data, risky when overused.
+    explanation: |
+      Triggers fire `BEFORE` or `AFTER` (or `INSTEAD OF` on views) an `INSERT`, `UPDATE`, `DELETE` or
+      `TRUNCATE`, either `FOR EACH ROW` or `FOR EACH STATEMENT`. Row triggers see `OLD` and `NEW`.
+      `BEFORE` row triggers can modify `NEW` (normalise values, set timestamps).
+
+      Good uses: audit trails, `updated_at` timestamps, enforcing complex invariants. Risks: hidden side
+      effects, slower writes, cascading triggers that are hard to debug.
+    concepts:
+      - BEFORE vs AFTER, ROW vs STATEMENT
+      - OLD and NEW records
+      - Audit logging
+      - Hidden side effects and performance cost
+    queries:
+      - title: Audit every salary change
+        difficulty: Medium
+        task: Record old and new salary in salary_audit whenever an employee's salary changes.
+        query: |
+          CREATE TABLE salary_audit (
+            id SERIAL PRIMARY KEY,
+            employee_id INT,
+            old_salary INT,
+            new_salary INT,
+            changed_at TIMESTAMPTZ DEFAULT now()
+          );
+
+          CREATE OR REPLACE FUNCTION log_salary_change() RETURNS TRIGGER
+          LANGUAGE plpgsql AS $$
+          BEGIN
+            IF NEW.salary IS DISTINCT FROM OLD.salary THEN
+              INSERT INTO salary_audit (employee_id, old_salary, new_salary)
+              VALUES (OLD.id, OLD.salary, NEW.salary);
+            END IF;
+            RETURN NEW;
+          END;
+          $$;
+
+          CREATE TRIGGER trg_salary_audit
+          AFTER UPDATE OF salary ON employees
+          FOR EACH ROW EXECUTE FUNCTION log_salary_change();
+
+          CALL give_raise(3, 10);
+          SELECT employee_id, old_salary, new_salary FROM salary_audit;
+        explanation: |
+          `AFTER UPDATE OF salary` fires only when the salary column is in the UPDATE; `IS DISTINCT FROM`
+          skips no-op updates and handles NULLs.
+        output: |2
+           employee_id | old_salary | new_salary
+          -------------+------------+------------
+                     6 |      60000 |      66000
+        follow_ups:
+          - Why use AFTER rather than BEFORE for an audit log?
+          - How would you capture which user made the change?

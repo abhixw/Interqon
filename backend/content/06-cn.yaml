@@ -1,0 +1,767 @@
+slug: cn
+name: Computer Networks
+short_name: CN
+position: 6
+description: >
+  How data gets from one machine to another: network models, transport protocols, the web stack
+  (DNS, HTTP, HTTPS, cookies, REST) and the infrastructure in between.
+topics:
+  - title: OSI Model
+    difficulty: Easy
+    overview: >
+      The OSI model splits networking into seven layers, each providing services to the layer above,
+      so problems and protocols can be reasoned about separately.
+    explanation: |
+      | # | Layer | Job | Examples | Data unit |
+      |---|---|---|---|---|
+      | 7 | Application | Network services for apps | HTTP, DNS, SMTP, FTP | Data |
+      | 6 | Presentation | Encoding, encryption, compression | TLS, JPEG, UTF-8 | Data |
+      | 5 | Session | Opening, managing, closing sessions | RPC, NetBIOS | Data |
+      | 4 | Transport | End-to-end delivery, ports, reliability | TCP, UDP | Segment / datagram |
+      | 3 | Network | Logical addressing and routing | IP, ICMP, routers | Packet |
+      | 2 | Data link | Node-to-node framing, MAC addresses | Ethernet, Wi-Fi, switches | Frame |
+      | 1 | Physical | Bits on the medium | Cables, hubs, radio | Bits |
+
+      Mnemonic (top down): **A**ll **P**eople **S**eem **T**o **N**eed **D**ata **P**rocessing.
+
+      **Encapsulation**: each layer wraps the data from above with its own header on the way down; the
+      receiver strips them on the way up.
+    concepts:
+      - Seven layers and their responsibilities
+      - Encapsulation and decapsulation
+      - Protocol data units per layer
+      - Devices per layer (hub, switch, router)
+      - OSI is a reference model; TCP/IP is what runs
+    questions:
+      - q: Explain the seven layers of the OSI model.
+        difficulty: Easy
+        answer: |
+          Physical (transmits raw bits), Data Link (frames and MAC addressing within a local network),
+          Network (IP addressing and routing between networks), Transport (end-to-end delivery with ports;
+          TCP reliability or UDP speed), Session (manages sessions), Presentation (formats, encryption,
+          compression), Application (protocols apps use such as HTTP and DNS).
+        follow_ups:
+          - At which layer do a hub, a switch and a router operate?
+          - Which layer does TLS belong to?
+      - q: What happens to data as it moves down the OSI stack?
+        difficulty: Medium
+        answer: |
+          Encapsulation: the application data gets a transport header (ports, sequence numbers) to become a
+          segment, then an IP header (source/destination IP) to become a packet, then a frame header and
+          trailer (MAC addresses, CRC) to become a frame, then is sent as bits. Each router strips and
+          rebuilds the frame header for the next hop, while the IP packet stays end to end (except for TTL
+          and NAT changes).
+        follow_ups:
+          - Which header fields change at every router hop?
+
+  - title: TCP/IP Model
+    difficulty: Easy
+    overview: >
+      The TCP/IP model is the practical four-layer stack the internet actually runs on.
+    explanation: |
+      | TCP/IP layer | OSI equivalent | Protocols |
+      |---|---|---|
+      | Application | Application, Presentation, Session | HTTP, DNS, TLS, SMTP, SSH |
+      | Transport | Transport | TCP, UDP, QUIC |
+      | Internet | Network | IP, ICMP, ARP (often placed here) |
+      | Network access (link) | Data link, Physical | Ethernet, Wi-Fi |
+
+      TCP/IP was designed from working protocols; OSI was designed as a general reference. In interviews,
+      use OSI vocabulary to explain concepts and TCP/IP to describe real systems.
+    concepts:
+      - Four layers vs seven
+      - Mapping between models
+      - Where TLS and QUIC fit
+      - End-to-end principle
+    questions:
+      - q: What is the difference between the OSI and TCP/IP models?
+        difficulty: Easy
+        answer: |
+          OSI has 7 layers and is a theoretical reference with clearly separated services; TCP/IP has 4
+          layers and is the implemented protocol suite of the internet. TCP/IP merges OSI's application,
+          presentation and session layers into one application layer, and physical plus data link into the
+          link layer.
+        follow_ups:
+          - Why didn't the OSI protocol suite win?
+      - q: Which protocols work at each TCP/IP layer?
+        difficulty: Easy
+        answer: |
+          Application: HTTP/HTTPS, DNS, SMTP, FTP, SSH. Transport: TCP, UDP (and QUIC on top of UDP).
+          Internet: IPv4, IPv6, ICMP. Link: Ethernet, Wi-Fi (802.11), ARP (bridges link and internet layers).
+        follow_ups:
+          - Why does ping not have a port number?
+
+  - title: TCP vs UDP
+    difficulty: Easy
+    overview: >
+      TCP gives reliable, ordered, connection-oriented byte streams; UDP gives fast, connectionless,
+      best-effort datagrams.
+    explanation: |
+      | TCP | UDP |
+      |---|---|
+      | Connection-oriented (handshake) | Connectionless |
+      | Reliable: acks and retransmission | Best effort: may lose packets |
+      | Ordered byte stream | Independent datagrams, may reorder |
+      | Flow control and congestion control | None built in |
+      | 20+ byte header | 8 byte header |
+      | HTTP/1.1, HTTP/2, SSH, email, file transfer | DNS, video calls, gaming, streaming, QUIC/HTTP/3 |
+
+      TCP features: sequence numbers, acknowledgements, retransmission on timeout or duplicate ACKs,
+      **flow control** (receiver window) and **congestion control** (slow start, congestion avoidance).
+    concepts:
+      - Reliability, ordering and connection state
+      - Flow control vs congestion control
+      - Head-of-line blocking
+      - Why real-time apps prefer UDP
+      - QUIC builds reliability on UDP
+    questions:
+      - q: What is the difference between TCP and UDP? When would you use each?
+        difficulty: Easy
+        answer: |
+          TCP establishes a connection and guarantees reliable, in-order delivery with flow and congestion
+          control; use it when every byte matters (web pages, APIs, file transfer, databases). UDP sends
+          independent datagrams without guarantees and with less overhead; use it when low latency beats
+          completeness (video calls, online games, DNS queries, live streaming), or when the app implements
+          its own reliability (QUIC).
+        follow_ups:
+          - Why does DNS use UDP but switch to TCP for large responses?
+      - q: What is the difference between flow control and congestion control?
+        difficulty: Medium
+        answer: |
+          **Flow control** protects the **receiver**: the receiver advertises a window of how much buffer it
+          has, and the sender doesn't exceed it. **Congestion control** protects the **network**: the sender
+          adjusts a congestion window based on loss or delay signals (slow start doubles it each RTT, then
+          additive increase; loss halves it). The sender uses the minimum of the two windows.
+        follow_ups:
+          - What is TCP slow start?
+      - q: Why is HTTP/3 built on UDP?
+        difficulty: Hard
+        answer: |
+          HTTP/2 multiplexes streams over one TCP connection, so a single lost packet stalls all streams
+          until it is retransmitted (TCP head-of-line blocking). QUIC runs over UDP and implements
+          reliability per stream, so loss on one stream doesn't block others. It also combines the
+          transport and TLS handshakes (faster setup, 0-RTT resumption) and supports connection migration
+          when your IP changes (Wi-Fi to mobile data).
+        follow_ups:
+          - Why not change TCP itself instead?
+
+  - title: TCP Three-Way Handshake
+    difficulty: Medium
+    overview: >
+      TCP opens a connection with SYN, SYN-ACK, ACK so both sides agree on initial sequence numbers and
+      know the other is reachable.
+    explanation: |
+      1. Client → Server: **SYN**, seq = x (client's initial sequence number).
+      2. Server → Client: **SYN-ACK**, seq = y, ack = x + 1.
+      3. Client → Server: **ACK**, ack = y + 1. Connection established.
+
+      Why three steps: both sides must send their initial sequence number and have it acknowledged; two
+      messages can't confirm both directions, and stale duplicate SYNs from old connections could open
+      bogus connections.
+
+      **Closing** uses a four-way exchange: FIN → ACK, FIN → ACK, because each direction closes
+      independently. The side that closes first waits in **TIME_WAIT** (2 × MSL) so late packets don't
+      confuse a new connection.
+
+      **SYN flood** attack: send many SYNs without completing the handshake to fill the server's backlog;
+      mitigated with SYN cookies.
+    concepts:
+      - SYN, SYN-ACK, ACK
+      - Initial sequence numbers
+      - Four-way termination and TIME_WAIT
+      - SYN flood and SYN cookies
+      - TCP state machine
+    questions:
+      - q: Explain the TCP three-way handshake.
+        difficulty: Easy
+        answer: |
+          The client sends SYN with its initial sequence number x. The server replies SYN-ACK with its own
+          sequence number y and ack x + 1. The client sends ACK y + 1. Both sides now know the other can
+          send and receive, and have agreed on starting sequence numbers.
+        follow_ups:
+          - Why are initial sequence numbers random rather than 0?
+      - q: Why is the handshake three-way and not two-way?
+        difficulty: Medium
+        answer: |
+          Each side needs its sequence number acknowledged. With two messages the server would never know
+          the client received its sequence number, and an old, delayed SYN could make the server open a
+          connection the client never wanted. The third message confirms the server's sequence number and
+          that the client really intends this connection.
+        follow_ups:
+          - What is a SYN flood, and how do SYN cookies help?
+      - q: How is a TCP connection closed, and what is TIME_WAIT?
+        difficulty: Hard
+        answer: |
+          The side that closes first sends FIN; the other ACKs it, and when it's done sending, sends its own
+          FIN, which is ACKed. The active closer then stays in TIME_WAIT for 2 × MSL (maximum segment
+          lifetime) to make sure its final ACK arrives (it can resend if the FIN is retransmitted) and that
+          delayed packets from this connection expire before the same port pair is reused.
+        follow_ups:
+          - Why can a busy server run out of ports because of TIME_WAIT, and how is it mitigated?
+
+  - title: HTTP vs HTTPS
+    difficulty: Easy
+    overview: >
+      HTTPS is HTTP sent inside a TLS-encrypted connection, providing confidentiality, integrity and
+      server authentication.
+    explanation: |
+      **HTTP** is a stateless request/response protocol: method, path, headers, optional body; response
+      with status code, headers, body. Plain HTTP (port 80) can be read and modified by anyone on the path.
+
+      **HTTPS** (port 443) runs HTTP over **TLS**:
+      1. Client hello (supported versions, ciphers, random).
+      2. Server hello + **certificate** (server's public key signed by a Certificate Authority).
+      3. Client verifies the certificate chain and hostname.
+      4. Key exchange (ECDHE) derives a shared **symmetric session key**.
+      5. All HTTP traffic is encrypted with that key (AES-GCM, ChaCha20).
+
+      Asymmetric crypto authenticates and agrees on a key; symmetric crypto encrypts the bulk data because
+      it's much faster. TLS 1.3 completes the handshake in one round trip.
+    concepts:
+      - Stateless request/response
+      - TLS handshake and certificates
+      - Certificate authorities and chain of trust
+      - Symmetric vs asymmetric encryption
+      - HSTS and mixed content
+    questions:
+      - q: What is the difference between HTTP and HTTPS?
+        difficulty: Easy
+        answer: |
+          HTTPS adds TLS between HTTP and TCP. It encrypts traffic (confidentiality), detects tampering
+          (integrity) and proves the server's identity via certificates (authentication). HTTP sends
+          everything in plain text. HTTPS uses port 443 by default, HTTP port 80.
+        follow_ups:
+          - Does HTTPS hide which website you are visiting?
+      - q: How does the TLS handshake work?
+        difficulty: Medium
+        answer: |
+          The client sends supported TLS versions, cipher suites and a key share. The server picks
+          parameters, sends its key share and certificate, and proves it owns the certificate's private key.
+          The client validates the certificate chain up to a trusted CA and checks the hostname. Both sides
+          derive the same symmetric session keys from the key exchange (ECDHE), then switch to encrypted
+          communication. In TLS 1.3 this takes one round trip.
+        follow_ups:
+          - What is forward secrecy?
+          - What happens if the certificate has expired?
+      - q: Why does TLS use both asymmetric and symmetric encryption?
+        difficulty: Medium
+        answer: |
+          Asymmetric cryptography (RSA, elliptic curves) solves key distribution and authentication but is
+          slow. Symmetric cryptography (AES) is fast but needs a shared secret. TLS uses asymmetric methods
+          to authenticate the server and agree on a secret, then symmetric encryption for the data.
+        follow_ups:
+          - What does a Certificate Authority actually sign?
+
+  - title: DNS
+    difficulty: Easy
+    overview: >
+      DNS translates human-readable domain names into IP addresses through a distributed, hierarchical,
+      heavily cached system.
+    explanation: |
+      **Resolution of `www.example.com`**:
+      1. Browser cache → OS cache → hosts file.
+      2. Ask the configured **recursive resolver** (ISP, 8.8.8.8, 1.1.1.1).
+      3. Resolver asks a **root server** → referred to the `.com` **TLD server** → referred to
+         `example.com`'s **authoritative server** → gets the A/AAAA record.
+      4. Answers are cached according to their **TTL**.
+
+      **Record types**: A (IPv4), AAAA (IPv6), CNAME (alias), MX (mail server), NS (name servers),
+      TXT (verification, SPF), SOA, PTR (reverse lookup).
+
+      DNS mostly uses UDP port 53, TCP for large responses and zone transfers; DoH/DoT encrypt queries.
+    concepts:
+      - Recursive vs iterative queries
+      - Root, TLD and authoritative servers
+      - Record types A, AAAA, CNAME, MX, NS, TXT
+      - TTL and caching
+      - DNS-based load balancing and failover
+    questions:
+      - q: What happens when you type a URL in the browser?
+        difficulty: Medium
+        answer: |
+          1. Browser parses the URL; checks HSTS and caches.
+          2. **DNS** resolves the hostname to an IP (caches, then recursive resolver).
+          3. **TCP** handshake with the server (or QUIC for HTTP/3).
+          4. **TLS** handshake for HTTPS; certificate validated.
+          5. Browser sends the **HTTP request** (method, headers, cookies).
+          6. Server (often via load balancer, reverse proxy, app server, database) returns a response.
+          7. Browser parses HTML, builds the DOM and CSSOM, fetches CSS/JS/images (more requests), runs
+             JavaScript, lays out and paints the page.
+        follow_ups:
+          - Where can caching happen along this path?
+          - How would you speed up the first visit to a site?
+      - q: What is the difference between a recursive and an iterative DNS query?
+        difficulty: Medium
+        answer: |
+          In a **recursive** query the client asks a resolver for the final answer and the resolver does all
+          the work. In an **iterative** query the server replies with the best referral it has ("ask the .com
+          server"), and the asker follows referrals itself. Clients make recursive queries to resolvers;
+          resolvers make iterative queries to root, TLD and authoritative servers.
+        follow_ups:
+          - What is DNS cache poisoning?
+      - q: What is the difference between an A record and a CNAME record?
+        difficulty: Easy
+        answer: |
+          An A record maps a name directly to an IPv4 address. A CNAME maps a name to another name (an
+          alias), which is then resolved. CNAMEs can't coexist with other records on the same name and can't
+          be used at the zone apex (`example.com`) in standard DNS; providers offer ALIAS/ANAME records for that.
+        follow_ups:
+          - Why might a low TTL be useful before a server migration?
+
+  - title: DHCP
+    difficulty: Easy
+    overview: >
+      DHCP automatically gives devices an IP address, subnet mask, default gateway and DNS servers when
+      they join a network.
+    explanation: |
+      **DORA** process:
+      1. **Discover**: the client broadcasts "is there a DHCP server?" (it has no IP yet; source 0.0.0.0).
+      2. **Offer**: a server offers an address and settings.
+      3. **Request**: the client broadcasts which offer it accepts.
+      4. **Acknowledge**: the server confirms; the lease begins.
+
+      Addresses are **leased** for a time and renewed at half the lease (T1). DHCP uses UDP ports 67
+      (server) and 68 (client). A **DHCP relay** forwards broadcasts across subnets. If DHCP fails, devices
+      may self-assign a link-local address (169.254.x.x).
+    concepts:
+      - DORA - Discover, Offer, Request, Acknowledge
+      - Leases and renewal
+      - Static reservations
+      - DHCP relay
+      - Rogue DHCP servers
+    questions:
+      - q: How does DHCP work?
+        difficulty: Easy
+        answer: |
+          The client broadcasts DHCPDISCOVER; servers reply with DHCPOFFER containing an IP and
+          configuration; the client broadcasts DHCPREQUEST for one offer; the chosen server replies DHCPACK
+          and the client uses the address for the lease duration, renewing before it expires.
+        follow_ups:
+          - Why is the DHCP request broadcast even though the client already knows the server?
+      - q: What does it mean if a computer has a 169.254.x.x address?
+        difficulty: Medium
+        answer: |
+          It couldn't reach a DHCP server and assigned itself an APIPA / link-local address. It can talk only
+          to devices on the same local link, not the internet. Check the DHCP server, cable or Wi-Fi
+          association, and VLAN configuration.
+        follow_ups:
+          - What is a rogue DHCP server and why is it dangerous?
+
+  - title: IP Addressing
+    difficulty: Medium
+    overview: >
+      IP addresses identify hosts on a network; subnetting with CIDR splits address space into networks
+      and decides what is local and what goes through a router.
+    explanation: |
+      An IPv4 address is 32 bits, written as four octets (`192.168.1.10`). The **subnet mask** or **CIDR
+      prefix** (`/24`) says how many leading bits are the network part.
+
+      For `192.168.1.0/24`: network address 192.168.1.0, broadcast 192.168.1.255, usable hosts .1 to .254
+      (2⁸ − 2 = 254).
+
+      **Private ranges** (RFC 1918): 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, translated to public
+      addresses by **NAT**. Loopback: 127.0.0.0/8.
+
+      Historical **classes** A/B/C were replaced by CIDR to reduce waste.
+    concepts:
+      - Network and host portions
+      - CIDR notation and subnet masks
+      - Network, broadcast and usable addresses
+      - Private ranges and NAT
+      - Default gateway
+    questions:
+      - q: How many usable hosts are in a /26 network, and what is its subnet mask?
+        difficulty: Medium
+        answer: |
+          A /26 leaves 32 − 26 = 6 host bits: 2⁶ = 64 addresses, minus the network and broadcast addresses
+          = **62 usable hosts**. Mask: 255.255.255.192. For example, `192.168.1.64/26` spans .64 (network) to
+          .127 (broadcast), usable .65 to .126.
+        follow_ups:
+          - Split 192.168.1.0/24 into four equal subnets.
+      - q: What is NAT and why is it used?
+        difficulty: Medium
+        answer: |
+          Network Address Translation rewrites private source addresses (and ports, in PAT) to a public
+          address at the router, keeping a translation table so replies reach the right device. It conserves
+          scarce IPv4 addresses and hides internal hosts. Downsides: breaks end-to-end connectivity, which
+          complicates peer-to-peer apps and needs techniques like STUN/TURN.
+        follow_ups:
+          - How does a reply from the internet find the right device behind NAT?
+      - q: How does a host decide whether to send a packet directly or to the gateway?
+        difficulty: Medium
+        answer: |
+          It ANDs the destination IP with its own subnet mask and compares with its own network address. If
+          they match, the destination is on the local network: it resolves the MAC with ARP and sends
+          directly. Otherwise it sends the frame to the default gateway's MAC, and the router forwards it.
+        follow_ups:
+          - What happens if the subnet mask is configured wrong?
+
+  - title: IPv4 vs IPv6
+    difficulty: Easy
+    overview: >
+      IPv6 replaces IPv4's 32-bit addresses with 128-bit addresses and simplifies the header, removing
+      the need for NAT.
+    explanation: |
+      | IPv4 | IPv6 |
+      |---|---|
+      | 32-bit, ~4.3 billion addresses | 128-bit, ~3.4 × 10³⁸ addresses |
+      | Dotted decimal `192.168.1.1` | Hex groups `2001:db8::1` |
+      | Variable header with checksum | Fixed 40-byte header, no checksum |
+      | Fragmentation by routers | Only the sender fragments |
+      | Broadcast | No broadcast; multicast and anycast |
+      | DHCP or manual config | SLAAC auto-configuration (or DHCPv6) |
+      | NAT common | End-to-end addressing |
+
+      Transition uses **dual stack** (both protocols), **tunnelling** (6in4) and **translation** (NAT64).
+    concepts:
+      - Address exhaustion
+      - IPv6 notation and double-colon compression
+      - SLAAC
+      - No broadcast in IPv6
+      - Dual stack and tunnelling
+    questions:
+      - q: What are the main differences between IPv4 and IPv6?
+        difficulty: Easy
+        answer: |
+          Address size (32 vs 128 bits), notation, header (IPv6 is fixed and simpler, no checksum),
+          fragmentation only at the source in IPv6, no broadcast in IPv6, stateless auto-configuration, and
+          IPv6 removes the need for NAT. IPsec support was designed into IPv6.
+        follow_ups:
+          - How is 2001:0db8:0000:0000:0000:0000:0000:0001 abbreviated?
+      - q: Why hasn't IPv6 fully replaced IPv4?
+        difficulty: Medium
+        answer: |
+          The two aren't directly compatible, so every device, router, ISP and application must support
+          IPv6. NAT and CIDR stretched IPv4's life, which reduced urgency, and running dual stack has
+          operational cost. Adoption is steadily growing, especially on mobile networks.
+        follow_ups:
+          - What is dual stack?
+
+  - title: MAC Address
+    difficulty: Easy
+    overview: >
+      A MAC address is a 48-bit hardware identifier of a network interface, used for delivery within a
+      local network segment.
+    explanation: |
+      Written as six hex pairs (`3C:22:FB:9A:1E:07`). The first 24 bits are the **OUI** identifying the
+      manufacturer. MAC addresses work at layer 2; switches learn which MAC is on which port and forward
+      frames accordingly.
+
+      **IP vs MAC**: the IP address says **where** a host is in the network (logical, can change, used
+      end to end); the MAC says **which interface** on the local link (physical, local only). The source
+      and destination MAC change at every hop; the IPs don't.
+
+      Modern phones and laptops randomise MAC addresses per Wi-Fi network for privacy.
+    concepts:
+      - 48-bit layer-2 address and OUI
+      - Switch MAC address tables
+      - MAC changes per hop; IP stays
+      - Broadcast MAC FF:FF:FF:FF:FF:FF
+      - MAC randomisation and spoofing
+    questions:
+      - q: What is the difference between a MAC address and an IP address?
+        difficulty: Easy
+        answer: |
+          A MAC address is a layer-2 identifier assigned to a network interface, used for delivery on the
+          local network; it doesn't route across networks. An IP address is a layer-3 logical address used
+          for routing across networks, assigned by configuration or DHCP. Both are needed: IP to route
+          between networks, MAC to deliver the frame on each link.
+        follow_ups:
+          - If we have IP addresses, why do we need MAC addresses at all?
+      - q: How does a switch use MAC addresses?
+        difficulty: Medium
+        answer: |
+          It learns: when a frame arrives, it records the source MAC and the port in its MAC table. To
+          forward, it looks up the destination MAC; if known, it sends only out that port; if unknown (or
+          broadcast), it floods all ports except the incoming one. This is why switches reduce collisions
+          compared with hubs.
+        follow_ups:
+          - What is MAC flooding, and why is it an attack?
+
+  - title: ARP
+    difficulty: Medium
+    overview: >
+      ARP finds the MAC address that belongs to an IPv4 address on the local network.
+    explanation: |
+      To send to `192.168.1.20` on the same subnet, a host needs its MAC:
+      1. Check the **ARP cache**.
+      2. If missing, broadcast an **ARP request**: "Who has 192.168.1.20? Tell 192.168.1.5."
+      3. The owner replies (unicast) with its MAC.
+      4. The sender caches the mapping for a while.
+
+      For remote destinations, the host ARPs for the **default gateway's** MAC instead.
+
+      **ARP spoofing**: an attacker sends forged replies claiming the gateway's IP, so traffic flows
+      through them (man-in-the-middle). Defences: dynamic ARP inspection, static entries, encryption
+      (HTTPS). IPv6 replaces ARP with **Neighbor Discovery (NDP)**.
+    concepts:
+      - ARP request is broadcast, reply is unicast
+      - ARP cache and timeouts
+      - Gratuitous ARP
+      - ARP spoofing and MITM
+      - NDP in IPv6
+    questions:
+      - q: How does ARP work?
+        difficulty: Easy
+        answer: |
+          A host that knows a local IP but not its MAC broadcasts an ARP request on the LAN. The host with
+          that IP replies with its MAC address. The requester caches the IP-to-MAC mapping and sends the
+          frame. For destinations outside the subnet, it resolves the gateway's MAC instead.
+        follow_ups:
+          - What is a gratuitous ARP and when is it sent?
+      - q: What is ARP spoofing and how can it be prevented?
+        difficulty: Medium
+        answer: |
+          ARP has no authentication, so an attacker can send replies mapping the gateway's IP to their own
+          MAC. Victims then send traffic to the attacker, who can read or modify it before forwarding.
+          Prevention: dynamic ARP inspection on switches, static ARP entries for critical hosts, network
+          segmentation, and end-to-end encryption (TLS) so intercepted traffic is useless.
+        follow_ups:
+          - Does HTTPS fully protect you from a man-in-the-middle on your LAN?
+
+  - title: Cookies vs Sessions
+    difficulty: Easy
+    overview: >
+      HTTP is stateless; cookies store small data in the browser, and sessions store user state on the
+      server, identified by a session id kept in a cookie.
+    explanation: |
+      **Cookies**: the server sends `Set-Cookie`; the browser stores it and sends it back on matching
+      requests. Limited to ~4 KB. Attributes:
+      - `HttpOnly`: not readable by JavaScript (protects against XSS theft).
+      - `Secure`: sent only over HTTPS.
+      - `SameSite=Lax/Strict/None`: limits cross-site sending (CSRF protection).
+      - `Expires`/`Max-Age`, `Domain`, `Path`.
+
+      **Sessions**: the server stores data (user id, cart) in memory, a database or Redis, keyed by a
+      random session id that the browser holds in a cookie. Easy to revoke; needs shared storage when
+      there are several servers.
+
+      **Tokens (JWT)**: state is signed and stored client-side; the server just verifies the signature.
+      Scales easily, harder to revoke.
+    concepts:
+      - HTTP statelessness
+      - Cookie attributes HttpOnly, Secure, SameSite
+      - Server-side session stores
+      - Session fixation and hijacking
+      - Sessions vs JWTs
+    questions:
+      - q: What is the difference between cookies and sessions?
+        difficulty: Easy
+        answer: |
+          A cookie is data stored in the browser and sent with requests; it's limited in size and visible to
+          the client. A session is data stored on the server, identified by a session id that is usually
+          kept in a cookie. Sessions keep sensitive data off the client and can be revoked server-side, but
+          need server storage shared across instances.
+        follow_ups:
+          - Where would you store sessions if you run 10 app servers?
+      - q: Which cookie attributes matter for security?
+        difficulty: Medium
+        answer: |
+          `HttpOnly` stops JavaScript from reading the cookie, limiting damage from XSS. `Secure` prevents
+          sending over plain HTTP. `SameSite=Lax` or `Strict` stops the browser sending the cookie on most
+          cross-site requests, mitigating CSRF. Also set a reasonable expiry and scope with `Path`/`Domain`,
+          and regenerate the session id on login to prevent session fixation.
+        example: |
+          Set-Cookie: session_id=8f3c...; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=86400
+        lang: http
+        follow_ups:
+          - What is CSRF, and why does SameSite help?
+      - q: When would you choose server-side sessions over JWTs?
+        difficulty: Hard
+        answer: |
+          Sessions when you need instant revocation (logout everywhere, banning a user), when you have a
+          traditional web app on one domain, and when you're fine running a session store such as Redis.
+          JWTs when many services must verify identity without a shared store, or for third-party API
+          access. Short-lived JWTs plus refresh tokens are a common middle ground.
+        follow_ups:
+          - How would you revoke a JWT before it expires?
+
+  - title: REST APIs
+    difficulty: Medium
+    overview: >
+      REST is an architectural style where clients manipulate resources, identified by URLs, through a
+      uniform interface of HTTP methods and status codes.
+    explanation: |
+      **Constraints**: client-server, stateless (each request carries all needed context), cacheable,
+      uniform interface, layered system, optional code-on-demand.
+
+      **Conventions**:
+      - Resources as nouns: `/users`, `/users/42/orders`.
+      - Methods: `GET` read, `POST` create, `PUT` replace, `PATCH` partial update, `DELETE` remove.
+      - Status codes: 200 OK, 201 Created, 204 No Content, 400 Bad Request, 401 Unauthorized,
+        403 Forbidden, 404 Not Found, 409 Conflict, 422 Unprocessable, 429 Too Many Requests, 500, 503.
+      - Pagination (`?limit=20&cursor=...`), filtering, versioning (`/v1/`), consistent error bodies.
+
+      **Idempotent** methods (GET, PUT, DELETE) give the same result when repeated; **safe** methods
+      (GET, HEAD) don't change state. POST is neither.
+    concepts:
+      - Resources and URIs
+      - HTTP methods and idempotency
+      - Status codes
+      - Statelessness
+      - REST vs GraphQL vs gRPC
+    questions:
+      - q: What makes an API RESTful?
+        difficulty: Medium
+        answer: |
+          It models data as resources with URLs, uses HTTP methods with their standard meaning, is
+          stateless (no server-side conversation state between requests), uses standard status codes,
+          supports caching via HTTP headers, and represents resources in a standard format such as JSON.
+          Hypermedia links (HATEOAS) are part of strict REST but rarely implemented.
+        follow_ups:
+          - Is an API that uses POST for everything RESTful?
+      - q: What is the difference between PUT and PATCH, and which methods are idempotent?
+        difficulty: Medium
+        answer: |
+          `PUT` replaces the whole resource with the request body; `PATCH` applies a partial update. GET,
+          HEAD, PUT, DELETE and OPTIONS are idempotent: repeating them leaves the same state. POST is not
+          (two POSTs create two orders). PATCH may or may not be idempotent depending on the operation
+          (`set price = 10` is; `increment stock` isn't).
+        follow_ups:
+          - How do you make POST safe to retry for payments?
+      - q: What is the difference between 401 and 403?
+        difficulty: Easy
+        answer: |
+          401 Unauthorized means the request lacks valid authentication (not logged in, expired token).
+          403 Forbidden means the server knows who you are but you're not allowed to do this. Some APIs
+          return 404 instead of 403 to avoid revealing that a resource exists.
+        follow_ups:
+          - When should an API return 422 rather than 400?
+
+  - title: Network Security Basics
+    difficulty: Medium
+    overview: >
+      The core threats on networks - eavesdropping, tampering, spoofing, denial of service - and the
+      controls used against them.
+    explanation: |
+      **CIA triad**: Confidentiality, Integrity, Availability.
+
+      **Common attacks**:
+      - Man-in-the-middle (ARP spoofing, rogue Wi-Fi) → TLS, certificate validation, HSTS.
+      - DoS/DDoS (SYN floods, volumetric attacks) → rate limiting, SYN cookies, CDNs/scrubbing services.
+      - DNS spoofing → DNSSEC, DoH.
+      - Phishing and credential stuffing → MFA, rate limits.
+      - Web attacks: XSS, CSRF, SQL injection → output encoding, CSRF tokens/SameSite, parameterised queries.
+
+      **Controls**: firewalls (packet filtering, stateful, application-level/WAF), IDS/IPS, VPNs, network
+      segmentation, least privilege, encryption in transit and at rest.
+
+      **Hashing vs encryption**: hashing is one-way (store passwords with bcrypt/argon2 + salt);
+      encryption is reversible with a key.
+    concepts:
+      - CIA triad
+      - MITM, DoS, spoofing, injection
+      - Firewalls, IDS/IPS, WAF
+      - Hashing vs encryption, salting
+      - Defence in depth
+    questions:
+      - q: What is the difference between hashing and encryption?
+        difficulty: Easy
+        answer: |
+          Encryption is reversible with the right key and protects confidentiality (TLS, encrypted disks).
+          Hashing is a one-way function producing a fixed-size digest; it verifies integrity and stores
+          passwords. For passwords use a slow, salted algorithm (argon2, bcrypt, scrypt), never plain SHA-256
+          or MD5, so leaked hashes resist brute force and rainbow tables.
+        follow_ups:
+          - What is a salt, and why does it defeat rainbow tables?
+      - q: What is a DDoS attack and how do you defend against it?
+        difficulty: Medium
+        answer: |
+          A distributed denial-of-service attack floods a target from many machines (often a botnet) to
+          exhaust bandwidth, connection tables or application resources. Defences: CDNs and DDoS scrubbing
+          services that absorb traffic, rate limiting and connection limits, SYN cookies, autoscaling,
+          caching, and blocking abusive patterns at a WAF.
+        follow_ups:
+          - How is an application-layer (layer 7) DDoS different from a volumetric one?
+      - q: What is the difference between a stateless and a stateful firewall?
+        difficulty: Medium
+        answer: |
+          A stateless firewall judges each packet in isolation against rules (IP, port, protocol). A
+          stateful firewall tracks connections, so it can allow reply traffic for connections initiated from
+          inside and drop unsolicited packets that pretend to be replies. Application-level firewalls (WAFs)
+          inspect HTTP content for attacks like SQL injection.
+        follow_ups:
+          - Where would you place a WAF in a web architecture?
+
+  - title: Load Balancing
+    difficulty: Medium
+    overview: >
+      A load balancer spreads incoming traffic across several servers to increase capacity and
+      availability.
+    explanation: |
+      **Layer 4** balancers route by IP and port (fast, protocol-agnostic). **Layer 7** balancers
+      understand HTTP and can route by path, header or cookie, terminate TLS, and do retries.
+
+      **Algorithms**: round robin, weighted round robin, least connections, least response time,
+      IP hash / consistent hashing (sticky routing).
+
+      **Health checks** remove failing servers. **Sticky sessions** pin a user to one server (needed for
+      in-memory sessions; prefer stateless servers with a shared store).
+
+      Examples: Nginx, HAProxy, AWS ALB/NLB, Envoy. Global balancing uses DNS or anycast.
+    concepts:
+      - Layer 4 vs layer 7
+      - Round robin, least connections, hashing
+      - Health checks and failover
+      - Sticky sessions vs stateless servers
+      - The load balancer as a single point of failure
+    questions:
+      - q: What load-balancing algorithms do you know, and when would you use each?
+        difficulty: Medium
+        answer: |
+          - **Round robin**: equal servers, similar requests.
+          - **Weighted round robin**: servers with different capacity.
+          - **Least connections**: requests with varying duration (websockets, long uploads).
+          - **IP hash / consistent hashing**: route the same client or key to the same server (caches,
+            sticky sessions) while minimising remapping when servers change.
+        follow_ups:
+          - Why is consistent hashing better than modulo hashing when servers are added?
+      - q: What is the difference between a layer 4 and a layer 7 load balancer?
+        difficulty: Medium
+        answer: |
+          Layer 4 forwards TCP/UDP connections based on IPs and ports without reading content: very fast,
+          works for any protocol. Layer 7 terminates HTTP, so it can route `/api` and `/static` to different
+          pools, add headers, terminate TLS, compress, cache, and retry failed requests, at more CPU cost.
+        follow_ups:
+          - How do you avoid the load balancer itself being a single point of failure?
+
+  - title: Proxy vs VPN
+    difficulty: Easy
+    overview: >
+      A proxy forwards specific application traffic on your behalf; a VPN creates an encrypted tunnel that
+      carries all of a device's network traffic.
+    explanation: |
+      **Forward proxy**: sits in front of clients and makes requests for them (corporate web filtering,
+      caching, hiding client IPs). Usually works per application (HTTP or SOCKS) and doesn't necessarily
+      encrypt traffic.
+
+      **Reverse proxy**: sits in front of servers and receives requests for them (Nginx, Cloudflare): load
+      balancing, TLS termination, caching, compression, hiding backend servers.
+
+      **VPN**: creates an encrypted tunnel at the network layer (IPsec, WireGuard, OpenVPN) so all traffic
+      from the device appears to come from the VPN server. Used for secure remote access to private
+      networks and privacy on untrusted Wi-Fi.
+    concepts:
+      - Forward vs reverse proxy
+      - Proxy works per application; VPN at the OS/network level
+      - Encryption in VPN tunnels
+      - Site-to-site vs remote-access VPN
+    questions:
+      - q: What is the difference between a proxy and a VPN?
+        difficulty: Easy
+        answer: |
+          A proxy relays traffic for a particular application or protocol and changes the apparent source
+          IP; it may not encrypt anything. A VPN encrypts all traffic from the device in a tunnel to the VPN
+          server, at the network level, so every application is covered and local observers see only
+          encrypted traffic to the VPN server.
+        follow_ups:
+          - Does a VPN make you anonymous?
+      - q: What is the difference between a forward proxy and a reverse proxy?
+        difficulty: Medium
+        answer: |
+          A forward proxy acts for clients: the server sees the proxy instead of the client (corporate
+          filtering, bypassing geo-blocks). A reverse proxy acts for servers: clients talk to the proxy and
+          never see the backend servers (Nginx in front of app servers, CDNs). Reverse proxies provide load
+          balancing, TLS termination, caching and protection.
+        follow_ups:
+          - Why do most production web apps sit behind a reverse proxy?
