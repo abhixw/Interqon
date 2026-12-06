@@ -2,7 +2,7 @@
 
 PrepTrack helps students and job seekers prepare for technical interviews:
 
-- **Curated study content**: 10 subjects, 154 topics and 385 interview questions. Each topic has an overview, an explanation, key concepts, questions with answers and examples, likely follow-ups and a difficulty level. DSA problems go from brute force to the optimised approach with complexity and code. SQL queries come with real expected output.
+- **Curated study content**: 10 subjects, 156 topics and 427 interview questions, including 78 DSA problems. Each topic has an overview, an explanation, key concepts, questions with answers and examples, likely follow-ups and a difficulty level. DSA problems go from brute force to the optimised approach with complexity and code. SQL queries come with real expected output.
 - **Progress tracking**: mark topics completed or pending, bookmark topics and questions, see subject-wise and overall progress, and pick up where you left off.
 - **Resume-based questions**: upload a PDF resume to get personalised interview questions about your own projects, internships and technologies. Every question is labelled *from your resume* (with the supporting quote) or *inferred*. You can regenerate, bookmark, complete, organise into collections, and practise an answer to get follow-up questions on it.
 
@@ -120,7 +120,7 @@ topics:
 ```
 
 How the content was checked:
-- Every DSA solution was run against its examples and edge cases (58 checks).
+- Every DSA solution was run against its examples and edge cases; the 40 problems added later were also cross-checked against brute-force solutions on random inputs (over 10,000 checks).
 - Every SQL `SELECT` was run on PostgreSQL against the sample dataset, and its printed output matches.
 - The JavaScript event-loop, closure and hoisting outputs were verified in Node.
 

@@ -112,6 +112,191 @@ topics:
               return ans
         follow_ups:
           - How does the answer change if the array contains one zero? Two zeros?
+      - title: Missing Number
+        difficulty: Easy
+        statement: |
+          An array `nums` holds `n` distinct numbers taken from `0..n`, so exactly one number in that
+          range is missing. Return it.
+          Example: `[3, 0, 1]` → `2`; `[9, 6, 4, 2, 3, 5, 7, 0, 1]` → `8`.
+        brute: |
+          Sort and return the first index `i` where `nums[i] != i` (O(n log n)), or put every value in
+          a set and check `0..n` one by one (O(n) extra space).
+        optimized: |
+          XOR every index `0..n` with every value. Each number that is present appears twice (once as an
+          index, once as a value) and cancels to 0, leaving only the missing number. The sum formula
+          `n(n+1)/2 - sum(nums)` also works, but XOR can't overflow in fixed-width languages.
+        algorithm: |
+          1. `missing = n` (the one index that has no matching position in the loop).
+          2. For each index `i` and value `v`: `missing ^= i ^ v`.
+          3. Return `missing`.
+        time: O(n)
+        space: O(1)
+        code: |
+          def missing_number(nums: list[int]) -> int:
+              missing = len(nums)
+              for i, v in enumerate(nums):
+                  missing ^= i ^ v
+              return missing
+        follow_ups:
+          - Why can the sum formula overflow in Java, and how does XOR avoid it?
+          - What if two numbers were missing?
+      - title: Find All Numbers Disappeared in an Array
+        difficulty: Easy
+        statement: |
+          An array of `n` integers has every value in `1..n`; some values appear twice and others not
+          at all. Return every number in `1..n` that does not appear, using no extra space besides the
+          output.
+          Example: `[4, 3, 2, 7, 8, 2, 3, 1]` → `[5, 6]`.
+        brute: |
+          Put the values in a set and check each of `1..n`. O(n) time but O(n) extra space.
+        optimized: |
+          Use the array as its own hash set. For each value `v`, mark position `|v| - 1` by making it
+          negative. Afterwards, every position that is still positive was never marked, so its number
+          is missing.
+        algorithm: |
+          1. For each `v`: `i = abs(v) - 1`; `nums[i] = -abs(nums[i])`.
+          2. Return `[i + 1 for each i where nums[i] > 0]`.
+        time: O(n)
+        space: O(1) extra (the input is modified; take `abs` of each value to restore it)
+        code: |
+          def find_disappeared_numbers(nums: list[int]) -> list[int]:
+              for v in nums:
+                  i = abs(v) - 1
+                  nums[i] = -abs(nums[i])
+              return [i + 1 for i, v in enumerate(nums) if v > 0]
+        follow_ups:
+          - Return the numbers that appear twice instead.
+          - What if you are not allowed to modify the input?
+      - title: How Many Numbers Are Smaller Than the Current Number
+        difficulty: Easy
+        statement: |
+          For each `nums[i]`, count how many other values in the array are strictly smaller. Values are
+          between 0 and 100.
+          Example: `[8, 1, 2, 2, 3]` → `[4, 0, 1, 1, 3]`.
+        brute: |
+          For each element, loop over the whole array and count smaller values. O(n²).
+        optimized: |
+          Sort a copy: the first index at which a value appears in sorted order equals how many values
+          are smaller than it (O(n log n)). Because values are bounded, counting sort is faster still:
+          count each value, then take prefix sums so `count[v]` holds how many values are below `v`.
+        algorithm: |
+          1. `count` has 102 slots; for each `v`, do `count[v + 1] += 1` (shifted by one).
+          2. Prefix-sum `count`; now `count[v]` is the number of values smaller than `v`.
+          3. Return `[count[v] for v in nums]`.
+        time: O(n + k), where k = 101 is the value range
+        space: O(k)
+        code: |
+          def smaller_numbers_than_current(nums: list[int]) -> list[int]:
+              count = [0] * 102
+              for v in nums:
+                  count[v + 1] += 1
+              for v in range(1, 102):
+                  count[v] += count[v - 1]
+              return [count[v] for v in nums]
+        follow_ups:
+          - How does the sorting approach handle equal values correctly?
+          - What would you do if the values were not bounded?
+      - title: Minimum Time Visiting All Points
+        difficulty: Easy
+        statement: |
+          Points on a 2-D grid must be visited in the given order. Each second you can move one unit
+          horizontally, one unit vertically, or one unit diagonally. Return the minimum time needed.
+          Example: `[[1, 1], [3, 4], [-1, 0]]` → `7`.
+        brute: |
+          Simulate every step, moving diagonally toward the next point while both coordinates differ
+          and straight otherwise. O(total distance).
+        optimized: |
+          A diagonal step closes both the x gap and the y gap at once, so going from one point to the
+          next takes `max(|dx|, |dy|)` seconds (the Chebyshev distance). Add that up for each
+          consecutive pair.
+        algorithm: |
+          1. For each consecutive pair of points, add `max(abs(x2 - x1), abs(y2 - y1))`.
+          2. Return the total.
+        time: O(n)
+        space: O(1)
+        code: |
+          def min_time_to_visit_all_points(points: list[list[int]]) -> int:
+              return sum(max(abs(x2 - x1), abs(y2 - y1))
+                         for (x1, y1), (x2, y2) in zip(points, points[1:]))
+        follow_ups:
+          - What if diagonal moves were not allowed? (Manhattan distance.)
+          - What if you could visit the points in any order?
+      - title: Spiral Matrix
+        difficulty: Medium
+        statement: |
+          Return all elements of an `m × n` matrix in spiral order (clockwise from the top-left).
+          Example: `[[1, 2, 3], [4, 5, 6], [7, 8, 9]]` → `[1, 2, 3, 6, 9, 8, 7, 4, 5]`.
+        brute: |
+          Simulate with a direction vector and a `visited` matrix, turning right whenever the next cell
+          is outside the matrix or already visited. O(mn) time and O(mn) extra space.
+        optimized: |
+          Keep four boundaries: `top`, `bottom`, `left`, `right`. Walk the top row, the right column, the
+          bottom row and the left column, shrinking the matching boundary after each. Check the bounds
+          again before the bottom row and left column, so a single remaining row or column isn't read
+          twice.
+        algorithm: |
+          1. `top, bottom, left, right = 0, m - 1, 0, n - 1`.
+          2. While `top <= bottom and left <= right`:
+             - top row left → right, then `top += 1`;
+             - right column top → bottom, then `right -= 1`;
+             - if `top <= bottom`: bottom row right → left, then `bottom -= 1`;
+             - if `left <= right`: left column bottom → top, then `left += 1`.
+        time: O(mn)
+        space: O(1) extra besides the output
+        code: |
+          def spiral_order(matrix: list[list[int]]) -> list[int]:
+              res = []
+              if not matrix:
+                  return res
+              top, bottom, left, right = 0, len(matrix) - 1, 0, len(matrix[0]) - 1
+              while top <= bottom and left <= right:
+                  for j in range(left, right + 1):
+                      res.append(matrix[top][j])
+                  top += 1
+                  for i in range(top, bottom + 1):
+                      res.append(matrix[i][right])
+                  right -= 1
+                  if top <= bottom:
+                      for j in range(right, left - 1, -1):
+                          res.append(matrix[bottom][j])
+                      bottom -= 1
+                  if left <= right:
+                      for i in range(bottom, top - 1, -1):
+                          res.append(matrix[i][left])
+                      left += 1
+              return res
+        follow_ups:
+          - Fill an `n × n` matrix with `1..n²` in spiral order (Spiral Matrix II).
+          - Rotate a square matrix 90° in place.
+      - title: Range Sum Query – Immutable
+        difficulty: Easy
+        statement: |
+          Given an array `nums`, answer many queries `sum_range(left, right)`: the sum of
+          `nums[left..right]` inclusive. The array never changes.
+          Example: `nums = [-2, 0, 3, -5, 2, -1]`: `sum_range(0, 2)` → `1`, `sum_range(2, 5)` → `-1`,
+          `sum_range(0, 5)` → `-3`.
+        brute: |
+          Loop from `left` to `right` for every query. O(n) per query, which is slow for many queries.
+        optimized: |
+          Precompute prefix sums once: `prefix[i]` is the sum of the first `i` values. Any range sum is
+          then the difference of two prefix sums: `prefix[right + 1] - prefix[left]`.
+        algorithm: |
+          1. `prefix = [0]`; append the running total after each value.
+          2. `sum_range(left, right)` returns `prefix[right + 1] - prefix[left]`.
+        time: O(n) to build, O(1) per query
+        space: O(n)
+        code: |
+          class NumArray:
+              def __init__(self, nums: list[int]):
+                  self.prefix = [0]
+                  for v in nums:
+                      self.prefix.append(self.prefix[-1] + v)
+
+              def sum_range(self, left: int, right: int) -> int:
+                  return self.prefix[right + 1] - self.prefix[left]
+        follow_ups:
+          - What if values can be updated between queries? (Fenwick tree or segment tree.)
+          - Extend it to sums over a rectangle in a 2-D matrix.
 
   - title: Strings
     difficulty: Easy
@@ -298,6 +483,32 @@ topics:
               return best
         follow_ups:
           - Why is this O(n) even though there is a nested while loop?
+      - title: Contains Duplicate
+        difficulty: Easy
+        statement: |
+          Return `True` if any value appears at least twice in the array, otherwise `False`.
+          Example: `[1, 2, 3, 1]` → `True`; `[1, 2, 3, 4]` → `False`.
+        brute: |
+          Compare every pair (O(n²)), or sort and compare neighbours (O(n log n), O(1) extra space).
+        optimized: |
+          Keep a hash set of values seen so far and stop at the first value that is already in it.
+        algorithm: |
+          1. `seen = set()`.
+          2. For each `v`: if `v in seen`, return `True`; otherwise add it.
+          3. Return `False`.
+        time: O(n) on average
+        space: O(n)
+        code: |
+          def contains_duplicate(nums: list[int]) -> bool:
+              seen = set()
+              for v in nums:
+                  if v in seen:
+                      return True
+                  seen.add(v)
+              return False
+        follow_ups:
+          - Are there duplicates within `k` indices of each other? (Sliding-window set.)
+          - If memory were tight, which approach would you choose and why?
 
   - title: Two Pointers
     difficulty: Medium
@@ -392,6 +603,40 @@ topics:
         follow_ups:
           - Generalise to kSum.
           - Can you solve it without sorting? What is the trade-off?
+      - title: Squares of a Sorted Array
+        difficulty: Easy
+        statement: |
+          `nums` is sorted in non-decreasing order and may contain negatives. Return the squares of each
+          number, also sorted.
+          Example: `[-4, -1, 0, 3, 10]` → `[0, 1, 9, 16, 100]`.
+        brute: |
+          Square every value, then sort. O(n log n).
+        optimized: |
+          The largest square comes from one of the two ends (the most negative or the most positive
+          value). Put a pointer at each end and fill the result from the back with the larger square,
+          moving that pointer inward.
+        algorithm: |
+          1. `l, r = 0, n - 1`; `res = [0] * n`.
+          2. For `k` from `n - 1` down to 0: if `abs(nums[l]) > abs(nums[r])`, set `res[k] = nums[l]²`
+             and `l += 1`; otherwise set `res[k] = nums[r]²` and `r -= 1`.
+        time: O(n)
+        space: O(n) for the output
+        code: |
+          def sorted_squares(nums: list[int]) -> list[int]:
+              n = len(nums)
+              res = [0] * n
+              l, r = 0, n - 1
+              for k in range(n - 1, -1, -1):
+                  if abs(nums[l]) > abs(nums[r]):
+                      res[k] = nums[l] * nums[l]
+                      l += 1
+                  else:
+                      res[k] = nums[r] * nums[r]
+                      r -= 1
+              return res
+        follow_ups:
+          - Why fill from the back rather than the front?
+          - Apply the same idea to a sorted array transformed by `ax² + bx + c`.
 
   - title: Sliding Window
     difficulty: Medium
@@ -664,6 +909,31 @@ topics:
                       high -= 1
         follow_ups:
           - Why don't we increment mid after swapping with high?
+      - title: Minimum Absolute Difference
+        difficulty: Easy
+        statement: |
+          Given distinct integers, return every pair `[a, b]` (with `a < b`) whose difference equals the
+          smallest difference between any two elements, in ascending order.
+          Example: `[4, 2, 1, 3]` → `[[1, 2], [2, 3], [3, 4]]`.
+        brute: |
+          Compare all pairs to find the minimum difference, then collect matching pairs. O(n²).
+        optimized: |
+          After sorting, the closest pair is always next to each other. Sort, find the smallest gap
+          between neighbours, then collect the neighbouring pairs with that gap.
+        algorithm: |
+          1. Sort the array.
+          2. `best = min(b - a)` over adjacent pairs.
+          3. Return the adjacent pairs with `b - a == best`.
+        time: O(n log n)
+        space: O(n) for the sorted copy and output
+        code: |
+          def minimum_abs_difference(arr: list[int]) -> list[list[int]]:
+              arr = sorted(arr)
+              best = min(b - a for a, b in zip(arr, arr[1:]))
+              return [[a, b] for a, b in zip(arr, arr[1:]) if b - a == best]
+        follow_ups:
+          - Find the minimum difference between any two nodes of a BST. (Inorder is already sorted.)
+          - If values lie in a small range, can you avoid a comparison sort?
 
   - title: Linked Lists
     difficulty: Easy
@@ -768,6 +1038,171 @@ topics:
               return dummy.next
         follow_ups:
           - Merge k sorted lists efficiently.
+      - title: Middle of the Linked List
+        difficulty: Easy
+        statement: |
+          Return the middle node of a linked list. If there are two middle nodes, return the second.
+          Example: `1→2→3→4→5` → node `3`; `1→2→3→4→5→6` → node `4`.
+        brute: |
+          Count the nodes in one pass, then walk `n // 2` steps in a second pass.
+        optimized: |
+          Fast and slow pointers: `fast` moves two steps for every one step of `slow`, so when `fast`
+          reaches the end, `slow` is at the middle. One pass.
+        algorithm: |
+          1. `slow = fast = head`.
+          2. While `fast and fast.next`: `slow = slow.next`, `fast = fast.next.next`.
+          3. Return `slow`.
+        time: O(n)
+        space: O(1)
+        code: |
+          def middle_node(head):
+              slow = fast = head
+              while fast and fast.next:
+                  slow, fast = slow.next, fast.next.next
+              return slow
+        follow_ups:
+          - How would you return the first middle node for even lengths?
+          - Delete the middle node in one pass.
+      - title: Remove Linked List Elements
+        difficulty: Easy
+        statement: |
+          Remove every node whose value equals `val` and return the new head.
+          Example: `1→2→6→3→4→5→6`, `val = 6` → `1→2→3→4→5`.
+        brute: |
+          Copy the values that are not `val` into a new list. O(n) extra space.
+        optimized: |
+          Put a dummy node before the head, so removing the head is no different from removing any
+          other node. Walk with `prev`: if `prev.next` should go, skip over it; otherwise advance.
+        algorithm: |
+          1. `dummy = prev = ListNode(0, head)`.
+          2. While `prev.next`: if `prev.next.val == val`, set `prev.next = prev.next.next`;
+             else `prev = prev.next`.
+          3. Return `dummy.next`.
+        time: O(n)
+        space: O(1)
+        code: |
+          def remove_elements(head, val: int):
+              dummy = prev = ListNode(0, head)
+              while prev.next:
+                  if prev.next.val == val:
+                      prev.next = prev.next.next
+                  else:
+                      prev = prev.next
+              return dummy.next
+        follow_ups:
+          - Solve it recursively.
+          - Remove duplicates from a sorted linked list.
+      - title: Reverse Linked List II
+        difficulty: Medium
+        statement: |
+          Reverse the nodes from position `left` to position `right` (1-indexed) in one pass.
+          Example: `1→2→3→4→5`, `left = 2`, `right = 4` → `1→4→3→2→5`.
+        brute: |
+          Copy the values into an array, reverse the slice, and write the values back. O(n) extra space.
+        optimized: |
+          Walk `prev` to the node just before position `left`. Then, `right - left` times, take the node
+          after `curr` and move it to the front of the reversed part (just after `prev`). A dummy head
+          handles `left = 1`.
+        algorithm: |
+          1. `dummy.next = head`; move `prev` from `dummy` forward `left - 1` steps.
+          2. `curr = prev.next` (it ends up at the tail of the reversed part).
+          3. Repeat `right - left` times: `nxt = curr.next`; `curr.next = nxt.next`;
+             `nxt.next = prev.next`; `prev.next = nxt`.
+          4. Return `dummy.next`.
+        time: O(n)
+        space: O(1)
+        code: |
+          def reverse_between(head, left: int, right: int):
+              dummy = ListNode(0, head)
+              prev = dummy
+              for _ in range(left - 1):
+                  prev = prev.next
+              curr = prev.next
+              for _ in range(right - left):
+                  nxt = curr.next
+                  curr.next = nxt.next
+                  nxt.next = prev.next
+                  prev.next = nxt
+              return dummy.next
+        follow_ups:
+          - Reverse nodes in groups of `k`.
+          - Why does the dummy node matter when `left = 1`?
+      - title: Palindrome Linked List
+        difficulty: Easy
+        statement: |
+          Return `True` if the list's values read the same forwards and backwards, in O(n) time and
+          O(1) space.
+          Example: `1→2→2→1` → `True`; `1→2` → `False`.
+        brute: |
+          Copy the values into an array and compare it with its reverse. O(n) extra space.
+        optimized: |
+          Find the middle with fast and slow pointers, reverse the second half in place, then compare
+          the first half with the reversed second half node by node.
+        algorithm: |
+          1. Move `slow` to the middle (`fast` moves two steps at a time).
+          2. Reverse the list starting at `slow`; `prev` is the head of the reversed half.
+          3. Walk `head` and `prev` together; if any values differ, return `False`.
+          4. Return `True`.
+        time: O(n)
+        space: O(1)
+        code: |
+          def is_palindrome(head) -> bool:
+              slow = fast = head
+              while fast and fast.next:
+                  slow, fast = slow.next, fast.next.next
+              prev = None
+              while slow:
+                  slow.next, prev, slow = prev, slow, slow.next
+              left, right = head, prev
+              while right:
+                  if left.val != right.val:
+                      return False
+                  left, right = left.next, right.next
+              return True
+        follow_ups:
+          - Restore the list to its original order after checking.
+          - Solve it recursively. What does that cost in space?
+      - title: Sort List
+        difficulty: Medium
+        statement: |
+          Sort a linked list in ascending order in O(n log n) time.
+          Example: `4→2→1→3` → `1→2→3→4`.
+        brute: |
+          Copy the values into an array, sort it and write the values back. O(n) extra space.
+        optimized: |
+          Merge sort. Split the list at its middle with fast and slow pointers, sort each half
+          recursively, then merge the two sorted halves. Merge sort suits linked lists: merging only
+          relinks nodes, and it never needs random access.
+        algorithm: |
+          1. If the list has 0 or 1 nodes, return it.
+          2. Find the middle (`fast` starts at `head.next`, so `slow` stops at the end of the first
+             half); cut the list there.
+          3. Return `merge(sort(first half), sort(second half))`.
+        time: O(n log n)
+        space: O(log n) for recursion (a bottom-up merge sort needs O(1))
+        code: |
+          def sort_list(head):
+              if not head or not head.next:
+                  return head
+              slow, fast = head, head.next
+              while fast and fast.next:
+                  slow, fast = slow.next, fast.next.next
+              mid, slow.next = slow.next, None
+              return merge(sort_list(head), sort_list(mid))
+
+          def merge(a, b):
+              dummy = tail = ListNode()
+              while a and b:
+                  if a.val <= b.val:
+                      tail.next, a = a, a.next
+                  else:
+                      tail.next, b = b, b.next
+                  tail = tail.next
+              tail.next = a or b
+              return dummy.next
+        follow_ups:
+          - Why is merge sort preferred over quicksort for linked lists?
+          - Implement the bottom-up version in O(1) extra space.
 
   - title: Stack
     difficulty: Easy
@@ -873,6 +1308,77 @@ topics:
                   return self.s[-1][1]
         follow_ups:
           - Can you do it with O(1) extra space using an encoding trick?
+      - title: Evaluate Reverse Polish Notation
+        difficulty: Medium
+        statement: |
+          Evaluate an expression in Reverse Polish (postfix) notation with `+`, `-`, `*` and `/`.
+          Division truncates toward zero.
+          Example: `["2", "1", "+", "3", "*"]` → `9`; `["4", "13", "5", "/", "+"]` → `6`.
+        brute: |
+          Repeatedly find the first operator, replace it and its two operands with the result, and
+          rescan. O(n²).
+        optimized: |
+          Use a stack of operands. Push numbers; on an operator, pop the right operand, then the left
+          one, and push the result. The last value left on the stack is the answer.
+        algorithm: |
+          1. For each token: if it is an operator, `b = pop()`, `a = pop()`, push `a op b`.
+          2. Otherwise push `int(token)`.
+          3. Return the only value on the stack.
+          Note: in Python `//` rounds down, so use `int(a / b)` to truncate toward zero.
+        time: O(n)
+        space: O(n)
+        code: |
+          def eval_rpn(tokens: list[str]) -> int:
+              stack = []
+              for t in tokens:
+                  if t in ("+", "-", "*", "/"):
+                      b, a = stack.pop(), stack.pop()
+                      if t == "+":
+                          stack.append(a + b)
+                      elif t == "-":
+                          stack.append(a - b)
+                      elif t == "*":
+                          stack.append(a * b)
+                      else:
+                          stack.append(int(a / b))
+                  else:
+                      stack.append(int(t))
+              return stack[0]
+        follow_ups:
+          - Convert an infix expression to postfix (shunting-yard algorithm).
+          - Evaluate an infix expression with parentheses (Basic Calculator).
+      - title: Sort a Stack
+        difficulty: Medium
+        statement: |
+          Sort a stack so that the largest element is on top, using only stack operations (push, pop,
+          peek, is-empty) and at most one extra stack.
+          Example (bottom → top): `[34, 3, 31, 98, 92, 23]` → `[3, 23, 31, 34, 92, 98]`.
+        brute: |
+          Pop everything into an array, sort it and push it back. Simple, but it breaks the rule of
+          using only stack operations.
+        optimized: |
+          Keep a second stack `tmp` that is always sorted with its largest value on top. Pop `x` from the
+          input; while the top of `tmp` is bigger than `x`, move it back to the input; then push `x` onto
+          `tmp`. The values moved back are re-inserted later in order.
+        algorithm: |
+          1. While the input stack is not empty: `x = stack.pop()`.
+          2. While `tmp` is not empty and `tmp.top > x`: push `tmp.pop()` onto the input.
+          3. Push `x` onto `tmp`.
+          4. `tmp` is now sorted; return it.
+        time: O(n²) in the worst case
+        space: O(n) for the second stack
+        code: |
+          def sort_stack(stack: list[int]) -> list[int]:
+              tmp = []
+              while stack:
+                  x = stack.pop()
+                  while tmp and tmp[-1] > x:
+                      stack.append(tmp.pop())
+                  tmp.append(x)
+              return tmp
+        follow_ups:
+          - Write the recursive version (pop the top, sort the rest, insert the top in order).
+          - Why is this O(n²), and can you do better with only stacks?
 
   - title: Queue
     difficulty: Easy
@@ -965,6 +1471,109 @@ topics:
               return out
         follow_ups:
           - Could a heap solve this? What is its complexity?
+      - title: Implement Stack using Queues
+        difficulty: Easy
+        statement: |
+          Implement a last-in-first-out stack with `push`, `pop`, `top` and `empty`, using only queue
+          operations: add to the back, remove from the front, peek at the front, size, is-empty.
+        brute: |
+          Two queues: to pop, move all but the last element into the second queue, take the last one,
+          then swap the queues. Pop is O(n).
+        optimized: |
+          One queue, kept in stack order. After adding `x` at the back, rotate the `n - 1` older elements
+          from the front to the back, so `x` ends up at the front. Then `pop` and `top` are O(1).
+        algorithm: |
+          1. `push(x)`: add `x`; repeat `size - 1` times: move the front element to the back.
+          2. `pop()`: remove and return the front. `top()`: return the front.
+          3. `empty()`: return whether the queue is empty.
+        time: push O(n); pop, top and empty O(1)
+        space: O(n)
+        code: |
+          from collections import deque
+
+          class MyStack:
+              def __init__(self):
+                  self.q = deque()
+
+              def push(self, x: int) -> None:
+                  self.q.append(x)
+                  for _ in range(len(self.q) - 1):
+                      self.q.append(self.q.popleft())
+
+              def pop(self) -> int:
+                  return self.q.popleft()
+
+              def top(self) -> int:
+                  return self.q[0]
+
+              def empty(self) -> bool:
+                  return not self.q
+        follow_ups:
+          - Make `push` O(1) and `pop` O(n) instead. When is that the better trade-off?
+          - Implement a queue using two stacks with amortised O(1) operations.
+      - title: Time Needed to Buy Tickets
+        difficulty: Easy
+        statement: |
+          `n` people stand in a queue; person `i` wants `tickets[i]` tickets. Each second, the person at
+          the front buys one ticket, then goes to the back of the queue if they need more (or leaves if
+          done). Return how many seconds pass until person `k` has all their tickets.
+          Example: `tickets = [2, 3, 2]`, `k = 2` → `6`; `tickets = [5, 1, 1, 1]`, `k = 0` → `8`.
+        brute: |
+          Simulate with a queue of `(index, remaining)`. O(sum of tickets).
+        optimized: |
+          Count what everyone buys before person `k` finishes. A person at or before `k` in the line
+          buys up to `tickets[k]` tickets; a person after `k` buys up to `tickets[k] - 1`, because `k`
+          finishes before their turn in the final round.
+        algorithm: |
+          1. `t = tickets[k]`.
+          2. Add `min(tickets[i], t)` for each `i <= k` and `min(tickets[i], t - 1)` for each `i > k`.
+          3. Return the total.
+        time: O(n)
+        space: O(1)
+        code: |
+          def time_required_to_buy(tickets: list[int], k: int) -> int:
+              t = tickets[k]
+              return sum(min(v, t) if i <= k else min(v, t - 1)
+                         for i, v in enumerate(tickets))
+        follow_ups:
+          - Return the finishing time of every person.
+          - What if each person took a different amount of time per ticket?
+      - title: Reverse the First K Elements of a Queue
+        difficulty: Easy
+        statement: |
+          Given a queue and an integer `k`, reverse the order of the first `k` elements and leave the
+          rest in their original order. Use only queue operations and a stack.
+          Example: `[1, 2, 3, 4, 5]`, `k = 3` → `[3, 2, 1, 4, 5]`.
+        brute: |
+          Copy the queue into an array and reverse the first `k` items. Not allowed when only queue and
+          stack operations may be used.
+        optimized: |
+          A stack reverses order. Move the first `k` elements onto a stack, pop them back onto the end of
+          the queue (now reversed), then move the remaining `n - k` original elements from the front to
+          the back so they follow the reversed part.
+        algorithm: |
+          1. Dequeue `k` elements and push each onto a stack.
+          2. Pop the stack and enqueue each element.
+          3. Repeat `n - k` times: dequeue from the front and enqueue at the back.
+        time: O(n)
+        space: O(k)
+        code: |
+          from collections import deque
+
+          def reverse_first_k(q: deque, k: int) -> deque:
+              if k <= 0 or k > len(q):
+                  return q
+              stack = []
+              for _ in range(k):
+                  stack.append(q.popleft())
+              while stack:
+                  q.append(stack.pop())
+              for _ in range(len(q) - k):
+                  q.append(q.popleft())
+              return q
+        follow_ups:
+          - Reverse an entire queue using only recursion.
+          - Reverse the queue in groups of `k`.
 
   - title: Recursion
     difficulty: Medium
@@ -1056,6 +1665,110 @@ topics:
               return result
         follow_ups:
           - How is this used in modular exponentiation for cryptography?
+      - title: Letter Case Permutation
+        difficulty: Medium
+        statement: |
+          Given a string of letters and digits, return every string you can make by writing each letter
+          in lowercase or uppercase.
+          Example: `"a1b2"` → `["a1b2", "a1B2", "A1b2", "A1B2"]`.
+        brute: |
+          Generate both cases for every character, digits included, and remove duplicates with a set.
+          This does twice the work for each digit.
+        optimized: |
+          Build the results position by position (backtracking, or the iterative form below). A digit has
+          one choice; a letter has two, so each letter doubles the number of partial strings.
+        algorithm: |
+          1. `res = [""]`.
+          2. For each character: if it is a letter, extend every partial string with its lowercase and
+             uppercase forms; otherwise append the digit to every partial string.
+          3. Return `res`.
+        time: O(2^L · n), where L is the number of letters
+        space: O(2^L · n) for the output
+        code: |
+          def letter_case_permutation(s: str) -> list[str]:
+              res = [""]
+              for ch in s:
+                  if ch.isalpha():
+                      res = [p + c for p in res for c in (ch.lower(), ch.upper())]
+                  else:
+                      res = [p + ch for p in res]
+              return res
+        follow_ups:
+          - Write it as recursive backtracking over a character array.
+          - How many results are there for a string with L letters?
+      - title: Combinations
+        difficulty: Medium
+        statement: |
+          Return all combinations of `k` numbers chosen from `1..n`.
+          Example: `n = 4`, `k = 2` → `[[1, 2], [1, 3], [1, 4], [2, 3], [2, 4], [3, 4]]`.
+        brute: |
+          Generate all 2ⁿ subsets and keep those of size `k`.
+        optimized: |
+          Backtracking with a start index, so each number is only combined with larger ones and no
+          combination appears twice. Prune: stop the loop early when there aren't enough numbers left
+          to fill the combination.
+        algorithm: |
+          1. `backtrack(start)`: if `len(path) == k`, record a copy of `path`.
+          2. Otherwise, for `i` from `start` to `n - (k - len(path)) + 1`: append `i`,
+             call `backtrack(i + 1)`, then pop `i`.
+          3. Start with `backtrack(1)`.
+        time: O(C(n, k) · k)
+        space: O(k) for the recursion and current path
+        code: |
+          def combine(n: int, k: int) -> list[list[int]]:
+              res, path = [], []
+
+              def backtrack(start: int) -> None:
+                  if len(path) == k:
+                      res.append(path[:])
+                      return
+                  for i in range(start, n - (k - len(path)) + 2):
+                      path.append(i)
+                      backtrack(i + 1)
+                      path.pop()
+
+              backtrack(1)
+              return res
+        follow_ups:
+          - Combination Sum, where numbers can be reused and must add up to a target.
+          - Does the pruning change the worst-case complexity?
+      - title: Permutations
+        difficulty: Medium
+        statement: |
+          Given distinct integers, return all their permutations.
+          Example: `[1, 2, 3]` → `[[1, 2, 3], [1, 3, 2], [2, 1, 3], [2, 3, 1], [3, 1, 2], [3, 2, 1]]`.
+        brute: |
+          Generate all nⁿ sequences of the values and keep those with no repeats.
+        optimized: |
+          Backtracking with a `used` array: at each position, try every value that isn't used yet, then
+          undo the choice and try the next.
+        algorithm: |
+          1. If `path` has `n` values, record a copy.
+          2. Otherwise, for each unused index `i`: mark it used, append `nums[i]`, recurse, then pop and
+             unmark.
+        time: O(n · n!)
+        space: O(n) for the recursion, path and `used` array
+        code: |
+          def permute(nums: list[int]) -> list[list[int]]:
+              res, path, used = [], [], [False] * len(nums)
+
+              def backtrack() -> None:
+                  if len(path) == len(nums):
+                      res.append(path[:])
+                      return
+                  for i, v in enumerate(nums):
+                      if not used[i]:
+                          used[i] = True
+                          path.append(v)
+                          backtrack()
+                          path.pop()
+                          used[i] = False
+
+              backtrack()
+              return res
+        follow_ups:
+          - The input has duplicates (Permutations II). How do you avoid repeated results?
+          - Find the next permutation in lexicographic order, in place.
 
   - title: Trees
     difficulty: Medium
@@ -1182,6 +1895,194 @@ topics:
         follow_ups:
           - How does the solution simplify for a binary search tree?
           - What if p or q might not exist in the tree?
+      - title: Average of Levels in Binary Tree
+        difficulty: Easy
+        statement: |
+          Return the average value of the nodes on each level of a binary tree.
+          Example: `[3, 9, 20, null, null, 15, 7]` → `[3.0, 14.5, 11.0]`.
+        brute: |
+          Find the height, then for each level walk the tree from the root collecting the nodes at that
+          depth. O(n · h).
+        optimized: |
+          Breadth-first search level by level. At the start of each round the queue holds exactly one
+          level, so sum those nodes and divide by how many there are.
+        algorithm: |
+          1. Queue starts with the root.
+          2. While the queue is not empty: `size = len(queue)`; pop `size` nodes, adding their values
+             and enqueueing their children.
+          3. Append `total / size` to the result.
+        time: O(n)
+        space: O(w), where w is the widest level
+        code: |
+          from collections import deque
+
+          class TreeNode:
+              def __init__(self, val=0, left=None, right=None):
+                  self.val, self.left, self.right = val, left, right
+
+          def average_of_levels(root) -> list[float]:
+              res = []
+              q = deque([root] if root else [])
+              while q:
+                  total, size = 0, len(q)
+                  for _ in range(size):
+                      node = q.popleft()
+                      total += node.val
+                      if node.left:
+                          q.append(node.left)
+                      if node.right:
+                          q.append(node.right)
+                  res.append(total / size)
+              return res
+        follow_ups:
+          - Return the largest value on each level.
+          - Solve it with DFS by passing the depth down.
+      - title: Minimum Depth of Binary Tree
+        difficulty: Easy
+        statement: |
+          Return the number of nodes on the shortest path from the root down to a leaf.
+          Example: `[3, 9, 20, null, null, 15, 7]` → `2`; `[2, null, 3, null, 4, null, 5]` → `4`.
+        brute: |
+          DFS over every root-to-leaf path and take the shortest. Watch out for the common bug:
+          `1 + min(depth(left), depth(right))` treats a missing child as a leaf at depth 0.
+        optimized: |
+          Breadth-first search reaches leaves in order of depth, so the first leaf it meets is the
+          answer, and deeper levels are never visited.
+        algorithm: |
+          1. If the root is empty, return 0.
+          2. Queue `(root, 1)`. Pop `(node, depth)`; if `node` has no children, return `depth`.
+          3. Otherwise enqueue each child with `depth + 1`.
+        time: O(n) in the worst case, often much less
+        space: O(w), where w is the widest level
+        code: |
+          from collections import deque
+
+          def min_depth(root) -> int:
+              if not root:
+                  return 0
+              q = deque([(root, 1)])
+              while q:
+                  node, depth = q.popleft()
+                  if not node.left and not node.right:
+                      return depth
+                  if node.left:
+                      q.append((node.left, depth + 1))
+                  if node.right:
+                      q.append((node.right, depth + 1))
+        follow_ups:
+          - Why is `1 + min(min_depth(left), min_depth(right))` wrong?
+          - For the maximum depth, is BFS or DFS the better fit?
+      - title: Min and Max Value in a Binary Tree
+        difficulty: Easy
+        statement: |
+          Find the minimum and maximum values in a binary tree. It is not a BST, so the values are in no
+          particular order.
+          Example: `[2, 7, 5, 2, 6, null, 9, null, null, 5, 11, 4]` → min `2`, max `11`.
+        brute: |
+          Collect every value into a list, then take `min` and `max`. O(n) extra space for the list.
+        optimized: |
+          Visit every node once (any traversal) and keep a running minimum and maximum. Because the tree
+          has no ordering, every node must be checked.
+        algorithm: |
+          1. `lo = hi = root.val`; push the root onto a stack.
+          2. Pop a node, update `lo` and `hi`, push its children.
+          3. When the stack is empty, return `(lo, hi)`.
+        time: O(n)
+        space: O(h) for the stack
+        code: |
+          def min_max(root) -> tuple[int, int]:
+              if not root:
+                  raise ValueError("empty tree")
+              lo = hi = root.val
+              stack = [root]
+              while stack:
+                  node = stack.pop()
+                  lo, hi = min(lo, node.val), max(hi, node.val)
+                  for child in (node.left, node.right):
+                      if child:
+                          stack.append(child)
+              return lo, hi
+        follow_ups:
+          - In a BST, how do you find the minimum and maximum in O(h)?
+          - Find the second-largest value in a binary tree.
+      - title: Same Tree
+        difficulty: Easy
+        statement: |
+          Return `True` if two binary trees have the same shape and the same values at every node.
+          Example: `[1, 2, 3]` and `[1, 2, 3]` → `True`; `[1, 2]` and `[1, null, 2]` → `False`.
+        brute: |
+          Serialise both trees with markers for empty children and compare the strings. O(n) extra
+          space for the strings.
+        optimized: |
+          Compare recursively. Two empty trees match; if only one is empty or the root values differ,
+          they don't; otherwise both left subtrees and both right subtrees must match.
+        algorithm: |
+          1. If either node is `None`, return whether both are.
+          2. Return `p.val == q.val` and same(left, left) and same(right, right).
+        time: O(n)
+        space: O(h) for the recursion
+        code: |
+          def is_same_tree(p, q) -> bool:
+              if not p or not q:
+                  return p is q
+              return (p.val == q.val
+                      and is_same_tree(p.left, q.left)
+                      and is_same_tree(p.right, q.right))
+        follow_ups:
+          - Is one tree a subtree of another?
+          - Is a tree symmetric (a mirror of itself)?
+      - title: Path Sum
+        difficulty: Easy
+        statement: |
+          Return `True` if some root-to-leaf path adds up to `target`.
+          Example: `[5, 4, 8, 11, null, 13, 4, 7, 2, null, null, null, 1]`, `target = 22` → `True`
+          (5 → 4 → 11 → 2).
+        brute: |
+          List every root-to-leaf path, then sum each one. O(n · h).
+        optimized: |
+          DFS that passes the remaining sum down: subtract each node's value on the way, and at a leaf
+          check whether what remains equals the leaf's value.
+        algorithm: |
+          1. Empty tree: return `False`.
+          2. At a leaf: return `node.val == target`.
+          3. Otherwise recurse into both children with `target - node.val`; return `True` if either does.
+        time: O(n)
+        space: O(h) for the recursion
+        code: |
+          def has_path_sum(root, target: int) -> bool:
+              if not root:
+                  return False
+              if not root.left and not root.right:
+                  return root.val == target
+              rest = target - root.val
+              return has_path_sum(root.left, rest) or has_path_sum(root.right, rest)
+        follow_ups:
+          - Return every path that adds up to the target (Path Sum II).
+          - Count downward paths that start and end anywhere (Path Sum III, prefix sums).
+      - title: Invert Binary Tree
+        difficulty: Easy
+        statement: |
+          Mirror a binary tree: swap the left and right children of every node.
+          Example: `[4, 2, 7, 1, 3, 6, 9]` → `[4, 7, 2, 9, 6, 3, 1]`.
+        brute: |
+          Build a new mirrored copy of the tree. O(n) extra space for the copy.
+        optimized: |
+          Invert in place: at each node, swap its children after inverting them recursively. A BFS that
+          swaps each node's children works too and avoids deep recursion.
+        algorithm: |
+          1. If the node is `None`, return it.
+          2. `node.left, node.right = invert(node.right), invert(node.left)`.
+          3. Return the node.
+        time: O(n)
+        space: O(h) for the recursion
+        code: |
+          def invert_tree(root):
+              if root:
+                  root.left, root.right = invert_tree(root.right), invert_tree(root.left)
+              return root
+        follow_ups:
+          - Do it iteratively with a queue.
+          - Check whether a tree is symmetric.
 
   - title: Binary Search Trees
     difficulty: Medium
@@ -1270,6 +2171,320 @@ topics:
                   node = node.right
         follow_ups:
           - If the BST is modified often and you query kth smallest often, how would you optimise?
+      - title: Lowest Common Ancestor of a Binary Search Tree
+        difficulty: Medium
+        statement: |
+          Given a BST and two of its nodes `p` and `q`, return their lowest common ancestor: the deepest
+          node that has both as descendants (a node counts as its own descendant).
+          Example: `[6, 2, 8, 0, 4, 7, 9, null, null, 3, 5]`: `p = 2, q = 8` → `6`; `p = 2, q = 4` → `2`.
+        brute: |
+          Ignore the ordering and use the general binary-tree method: search both subtrees and return the
+          node where the two targets are found on different sides. O(n).
+        optimized: |
+          Use the BST ordering. Start at the root: if both values are smaller, the answer is in the left
+          subtree; if both are larger, it's in the right. Otherwise `p` and `q` split here (or one of them
+          is this node), so this node is the LCA.
+        algorithm: |
+          1. `node = root`.
+          2. If `p.val` and `q.val` are both less than `node.val`, go left; if both are greater, go right.
+          3. Otherwise return `node`.
+        time: O(h)
+        space: O(1)
+        code: |
+          def lowest_common_ancestor(root, p, q):
+              node = root
+              while node:
+                  if p.val < node.val and q.val < node.val:
+                      node = node.left
+                  elif p.val > node.val and q.val > node.val:
+                      node = node.right
+                  else:
+                      return node
+              return None
+        follow_ups:
+          - How does this differ from the LCA of a general binary tree (see Trees)?
+          - What if `p` or `q` might not be in the tree?
+      - title: Convert Sorted Array to Binary Search Tree
+        difficulty: Easy
+        statement: |
+          Turn an array sorted in ascending order into a height-balanced BST (the subtrees of every node
+          differ in height by at most 1).
+          Example: `[-10, -3, 0, 5, 9]` → `[0, -10, 5, null, -3, null, 9]` (other balanced answers are
+          also valid).
+        brute: |
+          Insert the values one at a time into a BST. Sorted input makes every insert go right, so the
+          tree becomes a linked list: O(n²) time and not balanced.
+        optimized: |
+          The middle element becomes the root, so both sides get half the values. Build the left subtree
+          from the left half and the right subtree from the right half, recursively.
+        algorithm: |
+          1. `build(lo, hi)`: if `lo > hi`, return `None`.
+          2. `mid = (lo + hi) // 2`; return a node with `nums[mid]`, `build(lo, mid - 1)` and
+             `build(mid + 1, hi)`.
+          3. Return `build(0, n - 1)`.
+        time: O(n)
+        space: O(log n) for the recursion
+        code: |
+          def sorted_array_to_bst(nums: list[int]):
+              def build(lo: int, hi: int):
+                  if lo > hi:
+                      return None
+                  mid = (lo + hi) // 2
+                  return TreeNode(nums[mid], build(lo, mid - 1), build(mid + 1, hi))
+
+              return build(0, len(nums) - 1)
+        follow_ups:
+          - Convert a sorted linked list into a balanced BST.
+          - Why pass indices instead of slicing the array?
+      - title: Two Sum IV – Input is a BST
+        difficulty: Easy
+        statement: |
+          Return `True` if the BST has two different nodes whose values add up to `k`.
+          Example: `[5, 3, 6, 2, 4, null, 7]`, `k = 9` → `True`; `k = 28` → `False`.
+        brute: |
+          For each node, search the BST for `k - node.val` (making sure it's a different node).
+          O(n · h).
+        optimized: |
+          Traverse the tree once, keeping a set of the values seen so far. If `k - value` is already in
+          the set, a pair exists. (Another option: an inorder traversal gives a sorted list, then two
+          pointers.)
+        algorithm: |
+          1. `seen = set()`; push the root onto a stack.
+          2. Pop a node; if `k - node.val` is in `seen`, return `True`; add `node.val`; push its children.
+          3. Return `False` when the stack is empty.
+        time: O(n)
+        space: O(n)
+        code: |
+          def find_target(root, k: int) -> bool:
+              seen = set()
+              stack = [root] if root else []
+              while stack:
+                  node = stack.pop()
+                  if k - node.val in seen:
+                      return True
+                  seen.add(node.val)
+                  stack.extend(c for c in (node.left, node.right) if c)
+              return False
+        follow_ups:
+          - Solve it in O(h) extra space with two BST iterators (ascending and descending).
+          - Return the pair of values, not just `True` or `False`.
+      - title: Delete Node in a BST
+        difficulty: Medium
+        statement: |
+          Delete the node with value `key` from a BST and return the root, keeping it a valid BST.
+          Example: `[5, 3, 6, 2, 4, null, 7]`, `key = 3` → `[5, 4, 6, 2, null, null, 7]`.
+        brute: |
+          Collect every value except `key` with an inorder traversal and build a new BST from them. O(n),
+          and it changes the shape of the whole tree.
+        optimized: |
+          Search for the key using the BST ordering. Once found: with no left child, replace the node by
+          its right subtree; with no right child, by its left subtree; with two children, copy the inorder
+          successor's value (the smallest value in the right subtree) into the node, then delete that
+          successor from the right subtree.
+        algorithm: |
+          1. If `key` is smaller, delete from the left subtree; if larger, from the right.
+          2. Found: return `right` if there is no left child, `left` if there is no right child.
+          3. Two children: find the leftmost node of the right subtree, copy its value, and delete it
+             from the right subtree.
+        time: O(h)
+        space: O(h) for the recursion
+        code: |
+          def delete_node(root, key: int):
+              if not root:
+                  return None
+              if key < root.val:
+                  root.left = delete_node(root.left, key)
+              elif key > root.val:
+                  root.right = delete_node(root.right, key)
+              else:
+                  if not root.left:
+                      return root.right
+                  if not root.right:
+                      return root.left
+                  succ = root.right
+                  while succ.left:
+                      succ = succ.left
+                  root.val = succ.val
+                  root.right = delete_node(root.right, succ.val)
+              return root
+        follow_ups:
+          - Use the inorder predecessor instead. Does it matter which you choose?
+          - Why can many deletions unbalance a BST, and how do AVL or red-black trees prevent it?
+      - title: Balance a Binary Search Tree
+        difficulty: Medium
+        statement: |
+          Return a balanced BST with the same values as a given BST. If there are several answers,
+          return any of them.
+          Example: `[1, null, 2, null, 3, null, 4]` → `[2, 1, 3, null, null, null, 4]`.
+        brute: |
+          Apply rotations repeatedly until every node is balanced. Correct, but complicated and easy to
+          get wrong.
+        optimized: |
+          An inorder traversal of a BST lists its values in sorted order. Collect them, then rebuild with
+          the middle value as the root at every level, exactly as in "Convert Sorted Array to Binary
+          Search Tree".
+        algorithm: |
+          1. Inorder traversal into a list `vals` (sorted).
+          2. `build(lo, hi)`: the middle value becomes the node; build its children from each half.
+          3. Return `build(0, len(vals) - 1)`.
+        time: O(n)
+        space: O(n) for the list
+        code: |
+          def balance_bst(root):
+              vals = []
+
+              def inorder(node):
+                  if node:
+                      inorder(node.left)
+                      vals.append(node.val)
+                      inorder(node.right)
+
+              def build(lo, hi):
+                  if lo > hi:
+                      return None
+                  mid = (lo + hi) // 2
+                  return TreeNode(vals[mid], build(lo, mid - 1), build(mid + 1, hi))
+
+              inorder(root)
+              return build(0, len(vals) - 1)
+        follow_ups:
+          - Balance the tree in O(1) extra space (the Day–Stout–Warren algorithm).
+          - How do self-balancing trees avoid ever needing a full rebuild?
+
+  - title: Heaps
+    difficulty: Medium
+    overview: >
+      A complete binary tree stored in an array, where every parent is at most its children (min-heap)
+      or at least them (max-heap). The go-to structure for "top k", "kth largest" and "always take the
+      smallest next".
+    explanation: |
+      A heap gives **O(1)** access to the smallest (or largest) element and **O(log n)** push and pop. It
+      is stored in an array: the children of index `i` sit at `2i + 1` and `2i + 2`, so no pointers are
+      needed. Building a heap from `n` items with heapify takes **O(n)**.
+
+      Python's `heapq` is a min-heap; for a max-heap, push negated keys. Java's `PriorityQueue` is also a
+      min-heap by default; pass `Comparator.reverseOrder()` for a max-heap.
+
+      **Top-k pattern**: to keep the `k` largest items, use a **min-heap of size k**. The smallest of the
+      kept items sits on top and is evicted when something bigger arrives. That costs O(n log k) instead
+      of O(n log n) for sorting. Heaps also power Dijkstra's algorithm, merging k sorted lists, and
+      running medians (with two heaps).
+    concepts:
+      - "Array layout: children at 2i + 1 and 2i + 2"
+      - Push and pop O(log n), peek O(1), heapify O(n)
+      - A min-heap of size k keeps the k largest items
+      - Max-heap in Python by negating keys
+      - Quickselect as the average-O(n) alternative
+    questions:
+      - q: Why does building a heap with heapify take O(n) and not O(n log n)?
+        difficulty: Medium
+        answer: |
+          Heapify sifts nodes **down**, starting from the last parent. Most nodes are near the bottom and
+          can only move a short distance: about n/2 leaves don't move at all, n/4 nodes move at most one
+          level, n/8 at most two, and so on. The total work is n · Σ h / 2^(h+1), which converges to
+          O(n).
+
+          Pushing `n` items one at a time costs O(n log n), because each push can sift up the full height
+          of the heap.
+        follow_ups:
+          - When would you still push items one at a time instead of heapifying?
+    problems:
+      - title: Kth Largest Element in an Array
+        difficulty: Medium
+        statement: |
+          Return the `k`th largest element in sorted order (not the `k`th distinct element).
+          Example: `[3, 2, 1, 5, 6, 4]`, `k = 2` → `5`; `[3, 2, 3, 1, 2, 4, 5, 5, 6]`, `k = 4` → `4`.
+        brute: |
+          Sort in descending order and take index `k - 1`. O(n log n).
+        optimized: |
+          Keep a min-heap of the `k` largest values seen so far. Push each value; if the heap grows past
+          `k`, pop its smallest. At the end, the top of the heap is the `k`th largest. Quickselect is
+          O(n) on average if you need it faster.
+        algorithm: |
+          1. For each value: push it onto the heap.
+          2. If the heap has more than `k` items, pop the smallest.
+          3. Return the top of the heap.
+        time: O(n log k)
+        space: O(k)
+        code: |
+          import heapq
+
+          def find_kth_largest(nums: list[int], k: int) -> int:
+              heap = []
+              for v in nums:
+                  heapq.heappush(heap, v)
+                  if len(heap) > k:
+                      heapq.heappop(heap)
+              return heap[0]
+        follow_ups:
+          - Implement quickselect. What is its worst case, and how does a random pivot help?
+          - Keep the kth largest of a stream of numbers as they arrive.
+      - title: K Closest Points to Origin
+        difficulty: Medium
+        statement: |
+          Return the `k` points closest to `(0, 0)`, in any order.
+          Example: `[[1, 3], [-2, 2]]`, `k = 1` → `[[-2, 2]]`; `[[3, 3], [5, -1], [-2, 4]]`, `k = 2` →
+          `[[3, 3], [-2, 4]]`.
+        brute: |
+          Sort all points by distance and take the first `k`. O(n log n).
+        optimized: |
+          Keep a max-heap of the `k` closest points so far, keyed by squared distance (comparing squares
+          gives the same order, so no square root is needed). When the heap grows past `k`, drop the
+          farthest. Python's `heapq` is a min-heap, so push the negated distance.
+        algorithm: |
+          1. For each point, push `(-(x² + y²), x, y)`.
+          2. If the heap has more than `k` items, pop (this removes the farthest point).
+          3. Return the points left in the heap.
+        time: O(n log k)
+        space: O(k)
+        code: |
+          import heapq
+
+          def k_closest(points: list[list[int]], k: int) -> list[list[int]]:
+              heap = []
+              for x, y in points:
+                  heapq.heappush(heap, (-(x * x + y * y), x, y))
+                  if len(heap) > k:
+                      heapq.heappop(heap)
+              return [[x, y] for _, x, y in heap]
+        follow_ups:
+          - Solve it with quickselect in O(n) on average.
+          - Why compare squared distances instead of real distances?
+      - title: Top K Frequent Elements
+        difficulty: Medium
+        statement: |
+          Return the `k` most frequent values, in any order. The answer is guaranteed to be unique.
+          Example: `[1, 1, 1, 2, 2, 3]`, `k = 2` → `[1, 2]`.
+        brute: |
+          Count each value, then sort the values by count. O(n log n).
+        optimized: |
+          Count with a hash map, then bucket-sort by frequency: a frequency can be at most `n`, so make
+          `n + 1` buckets where `bucket[f]` holds the values seen `f` times. Walk the buckets from the
+          highest frequency down until `k` values are collected. A min-heap of size `k` also works, in
+          O(n log k).
+        algorithm: |
+          1. Count every value.
+          2. Put each value into `bucket[count]`.
+          3. Walk the buckets from `n` down to 1, collecting values until there are `k`.
+        time: O(n)
+        space: O(n)
+        code: |
+          from collections import Counter
+
+          def top_k_frequent(nums: list[int], k: int) -> list[int]:
+              buckets = [[] for _ in range(len(nums) + 1)]
+              for val, freq in Counter(nums).items():
+                  buckets[freq].append(val)
+              res = []
+              for freq in range(len(buckets) - 1, 0, -1):
+                  for val in buckets[freq]:
+                      res.append(val)
+                      if len(res) == k:
+                          return res
+              return res
+        follow_ups:
+          - Top K frequent words, with ties broken alphabetically.
+          - The data is a stream too large to keep in memory. What would you use?
 
   - title: Graphs
     difficulty: Hard
@@ -1381,6 +2596,43 @@ topics:
         follow_ups:
           - Return a valid order of courses.
           - Detect the cycle using DFS colours (white/grey/black).
+      - title: Cheapest Flights Within K Stops
+        difficulty: Medium
+        statement: |
+          There are `n` cities and flights `[from, to, price]`. Return the cheapest price from `src` to
+          `dst` using at most `k` stops, or `-1` if there is no such route.
+          Example: `n = 4`, flights `[[0,1,100], [1,2,100], [2,0,100], [1,3,600], [2,3,200]]`,
+          `src = 0`, `dst = 3`, `k = 1` → `700` (0 → 1 → 3).
+        brute: |
+          DFS over every route with at most `k` stops and keep the cheapest. Exponential in the worst
+          case.
+        optimized: |
+          Bellman-Ford limited to `k + 1` rounds, since `k` stops means at most `k + 1` flights. Each
+          round relaxes every flight using a copy of the previous round's prices, so a single round can
+          never chain two new flights together. Plain Dijkstra fails here: the cheapest route might use
+          too many stops.
+        algorithm: |
+          1. `cost[src] = 0`, every other city is infinity.
+          2. Repeat `k + 1` times: `nxt = copy of cost`; for each flight `(u, v, w)`, set
+             `nxt[v] = min(nxt[v], cost[u] + w)`; then `cost = nxt`.
+          3. Return `cost[dst]`, or `-1` if it is still infinity.
+        time: O(k · E), where E is the number of flights
+        space: O(n)
+        code: |
+          def find_cheapest_price(n: int, flights: list[list[int]], src: int, dst: int, k: int) -> int:
+              INF = float("inf")
+              cost = [INF] * n
+              cost[src] = 0
+              for _ in range(k + 1):
+                  nxt = cost[:]
+                  for u, v, w in flights:
+                      if cost[u] + w < nxt[v]:
+                          nxt[v] = cost[u] + w
+                  cost = nxt
+              return -1 if cost[dst] == INF else cost[dst]
+        follow_ups:
+          - Why does plain Dijkstra fail, and how does adding the stop count to the state fix it?
+          - What changes if you want the fewest stops instead of the lowest price?
 
   - title: Greedy Algorithms
     difficulty: Medium
@@ -1468,6 +2720,39 @@ topics:
               return True
         follow_ups:
           - Return the minimum number of jumps to reach the end.
+      - title: Task Scheduler
+        difficulty: Medium
+        statement: |
+          Tasks are labelled `A` to `Z` and each takes one unit of time. Two runs of the same task must
+          be at least `n` units apart; the CPU may sit idle. Return the fewest units needed to finish all
+          tasks.
+          Example: `["A", "A", "A", "B", "B", "B"]`, `n = 2` → `8` (A B idle A B idle A B).
+        brute: |
+          Simulate time step by step: each step, run the available task with the most remaining copies
+          (a max-heap), and park it in a cooldown queue for `n` steps. Correct, but it walks through
+          every idle slot.
+        optimized: |
+          The most frequent task sets the shape. If it appears `f` times, it needs `f - 1` full blocks of
+          length `n + 1` (the task plus its cooldown), followed by a final block holding every task that
+          also appears `f` times (say `m` of them): `(f - 1)(n + 1) + m`. Other tasks fill the idle
+          slots. If there are more tasks than slots, no idling is needed and the answer is just the
+          number of tasks. So the answer is `max(len(tasks), (f - 1)(n + 1) + m)`.
+        algorithm: |
+          1. Count each task; `f` = the highest count; `m` = how many tasks have count `f`.
+          2. Return `max(len(tasks), (f - 1) * (n + 1) + m)`.
+        time: O(T), where T is the number of tasks
+        space: O(1) (at most 26 counts)
+        code: |
+          from collections import Counter
+
+          def least_interval(tasks: list[str], n: int) -> int:
+              counts = Counter(tasks).values()
+              f = max(counts)
+              m = sum(1 for c in counts if c == f)
+              return max(len(tasks), (f - 1) * (n + 1) + m)
+        follow_ups:
+          - Return an actual schedule, not just its length.
+          - What if tasks must run in the given order (Task Scheduler II)?
 
   - title: Dynamic Programming
     difficulty: Hard
@@ -1588,3 +2873,92 @@ topics:
         follow_ups:
           - Reconstruct the subsequence itself.
           - How is edit distance related to LCS?
+
+  - title: Bit Manipulation
+    difficulty: Medium
+    overview: >
+      Working directly with the binary form of integers. A few identities, such as XOR cancelling pairs
+      and `x & (x - 1)` clearing the lowest set bit, solve problems in O(1) extra space.
+    explanation: |
+      The operators are AND `&`, OR `|`, XOR `^`, NOT `~` and the shifts `<<` and `>>`. Key facts:
+
+      - `a ^ a = 0` and `a ^ 0 = a`, and XOR is commutative, so XOR-ing a list cancels every value that
+        appears an even number of times.
+      - `x & (x - 1)` clears the lowest set bit and `x & -x` isolates it; `x > 0 and x & (x - 1) == 0`
+        tests for a power of two.
+      - `(x >> i) & 1` reads bit `i`, `x | (1 << i)` sets it, and `x & ~(1 << i)` clears it.
+      - An `n`-bit mask can represent a subset of `n` items, which is how bitmask DP works.
+
+      Mind the language: Python integers are unbounded, so negative numbers act like an infinite two's
+      complement, while Java and C++ use fixed 32- or 64-bit widths.
+    concepts:
+      - XOR cancels pairs
+      - x & (x - 1) clears the lowest set bit
+      - Reading, setting and clearing bit i
+      - Power-of-two test
+      - Bitmasks represent subsets
+    questions:
+      - q: How do you check whether a number is a power of two in O(1)?
+        difficulty: Easy
+        answer: |
+          A power of two has exactly one set bit. `x & (x - 1)` clears the lowest set bit, so the result
+          is 0 only when there was a single bit to begin with. Check `x > 0` as well, to exclude 0 and
+          negative numbers.
+        example: |
+          def is_power_of_two(x: int) -> bool:
+              return x > 0 and x & (x - 1) == 0
+        lang: python
+        follow_ups:
+          - How would you check for a power of four?
+    problems:
+      - title: Single Number
+        difficulty: Easy
+        statement: |
+          Every value in the array appears twice except one. Find that one value in O(n) time and O(1)
+          extra space.
+          Example: `[4, 1, 2, 1, 2]` → `4`.
+        brute: |
+          Count values in a hash map (O(n) space), or sort and scan neighbours (O(n log n)).
+        optimized: |
+          XOR all the values together. Each pair cancels (`a ^ a = 0`), XOR's order doesn't matter, and
+          `0 ^ x = x`, so only the single value is left.
+        algorithm: |
+          1. `res = 0`.
+          2. For each value: `res ^= value`.
+          3. Return `res`.
+        time: O(n)
+        space: O(1)
+        code: |
+          from functools import reduce
+          from operator import xor
+
+          def single_number(nums: list[int]) -> int:
+              return reduce(xor, nums, 0)
+        follow_ups:
+          - Every value appears three times except one. (Count each bit modulo 3.)
+          - Two values appear once and the rest twice. (Split the values by a set bit of their XOR.)
+      - title: Counting Bits
+        difficulty: Easy
+        statement: |
+          For every `i` from 0 to `n`, return how many 1 bits `i` has in binary.
+          Example: `n = 5` → `[0, 1, 1, 2, 1, 2]`.
+        brute: |
+          Count the bits of each number separately. O(n log n).
+        optimized: |
+          Reuse earlier answers (dynamic programming). `i >> 1` is `i` with its last bit dropped, and it
+          is smaller than `i`, so its count is already known: `bits[i] = bits[i >> 1] + (i & 1)`.
+        algorithm: |
+          1. `bits = [0] * (n + 1)`.
+          2. For `i` from 1 to `n`: `bits[i] = bits[i >> 1] + (i & 1)`.
+          3. Return `bits`.
+        time: O(n)
+        space: O(1) besides the output
+        code: |
+          def count_bits(n: int) -> list[int]:
+              bits = [0] * (n + 1)
+              for i in range(1, n + 1):
+                  bits[i] = bits[i >> 1] + (i & 1)
+              return bits
+        follow_ups:
+          - Why does `i & (i - 1)` clear the lowest set bit? Rewrite the recurrence using it.
+          - Count the set bits of one number in time proportional to how many there are.
